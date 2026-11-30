@@ -1,6 +1,6 @@
 # ng-checkup
 
-[![npm](https://img.shields.io/npm/v/ng-checkup-cli)](https://www.npmjs.com/package/ng-checkup-cli) [![CI](https://github.com/stefankuburovic/ng-checkup/actions/workflows/ci.yml/badge.svg)](https://github.com/stefankuburovic/ng-checkup/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/stefankuburovic/ng-checkup/blob/main/LICENSE) [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/stefankuburovic/badge.svg)](https://hub.xerj.org/contributors/stefankuburovic)
+[![npm](https://img.shields.io/npm/v/ng-checkup-cli)](https://www.npmjs.com/package/ng-checkup-cli) [![CI](https://github.com/stefankuburovic/ng-checkup/actions/workflows/ci.yml/badge.svg)](https://github.com/stefankuburovic/ng-checkup/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/stefankuburovic/ng-checkup/blob/main/LICENSE) [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/stefankuburovic/badge.svg)](https://hub.xerj.org/contributors/stefankuburovic) [![Ng Checkup MCP on mcprush](https://mcprush.com/badge/ng-checkup-mcp/score.svg)](https://mcprush.com/to/ng-checkup-mcp?ref=badge)
 
 > **Renamed on npm:** since 1.6.1 the package is `ng-checkup-cli` (`npx ng-checkup-cli`). Versions up to 1.5.0 are still on npm as `ng-checkup`. The command it installs is still `ng-checkup`.
 
@@ -872,6 +872,8 @@ Serves the checkup over the [Model Context Protocol](https://modelcontextprotoco
 ```bash
 claude mcp add ng-checkup -- npx -y ng-checkup-cli mcp
 ```
+
+It is listed in the [official MCP registry](https://registry.modelcontextprotocol.io/v0/servers?search=ng-checkup) as `io.github.stefankuburovic/ng-checkup`, and on [mcprush](https://mcprush.com/to/ng-checkup-mcp?ref=badge).
 
 ## Contributing
 
