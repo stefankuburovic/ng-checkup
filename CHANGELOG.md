@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 2.4.1 (2026-12-01)
+
+No score or grade changes.
 
 - **`--overview radial`**: the graded areas as a radar around the score, which grows out of the centre on load (not with reduced motion or in print), so the shape shows at once which side the codebase is thin on. Each area row carries its number on the chart. Needs three graded areas; with fewer it is the base layout.
 - **New mark** in every HTML page (report, client report, diff, history, fleet): the favicon is the gradient tile as a data URI, and the overview's eyebrow carries the mark. The README opens with a banner in a light and a dark version.
-- **A container image**, `ghcr.io/stefankuburovic/ng-checkup:<version>` and `:2`, for Jenkins, TeamCity and networks without npm: built from the release commit by `.github/workflows/docker.yml`, with a provenance attestation, git included, and the Angular typings of the newest release of the last three majors and RxJS 7 already in its cache, so `--offline` reads deprecations for those versions without `node_modules`. The first image is 2.5.0. A Jenkinsfile and the TeamCity setting are in the README.
+- **A container image**, `ghcr.io/stefankuburovic/ng-checkup:<version>` and `:2`, for Jenkins, TeamCity and networks without npm: built from the release commit by `.github/workflows/docker.yml`, with a provenance attestation, git included, and the Angular typings of the newest release of the last three majors and RxJS 7 already in its cache, so `--offline` reads deprecations for those versions without `node_modules`. The first image is 2.4.1. A Jenkinsfile and the TeamCity setting are in the README.
 
 ## 2.4.0 (2026-11-25)
 

@@ -3,7 +3,7 @@
 #
 # The image is built from this commit's source (see Dockerfile), so it does not wait for npm
 # to serve the release. A provenance attestation links the image to this build:
-#   gh attestation verify oci://ghcr.io/stefankuburovic/ng-checkup:2.5.0 --owner stefankuburovic
+#   gh attestation verify oci://ghcr.io/stefankuburovic/ng-checkup:2.4.1 --owner stefankuburovic
 name: Docker
 
 on:

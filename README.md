@@ -768,7 +768,7 @@ The job runs on merge requests and on the default branch, which is what the widg
 
 **Jenkins, TeamCity and other CI: the container image**
 
-From 2.5.0, every release is also an image on the GitHub Container Registry, `ghcr.io/stefankuburovic/ng-checkup:<version>` and the moving `:2`, built from the release commit with a provenance attestation (`gh attestation verify oci://ghcr.io/stefankuburovic/ng-checkup:2.5.0 --owner stefankuburovic`). It needs neither Node.js on the agent nor npm at run time, and has git for hotspots and `--since`:
+From 2.4.1, every release is also an image on the GitHub Container Registry, `ghcr.io/stefankuburovic/ng-checkup:<version>` and the moving `:2`, built from the release commit with a provenance attestation (`gh attestation verify oci://ghcr.io/stefankuburovic/ng-checkup:2.4.1 --owner stefankuburovic`). It needs neither Node.js on the agent nor npm at run time, and has git for hotspots and `--since`:
 
 ```bash
 docker run --rm -v "$PWD:/work" ghcr.io/stefankuburovic/ng-checkup:2 --offline --report checkup.html
