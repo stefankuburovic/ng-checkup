@@ -4,6 +4,7 @@ import type { CheckResult, Finding, Grade, Report } from '../types.js';
 export { escape };
 import { CHART_STYLES, historySection } from './charts.js';
 import { escape } from './escape.js';
+import { FAVICON } from './brand.js';
 import { renderNotes } from './notes.js';
 import { formatDuration, gradeLabel, migrationTarget, overallScore, projectAreas, remainingCount, SCORE_EXPLANATION, severityLabel, topPriorities } from './summary.js';
 import type { Editor } from './editor.js';
@@ -65,6 +66,7 @@ export function renderHtml(report: Report, options: HtmlOptions = {}): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="${escape(`${report.tool.name} ${report.tool.version}`)}">
+${FAVICON}
 <title>Angular checkup: ${escape(project.name)}</title>
 <style>${STYLES}${OVERVIEW_STYLES}${contents.style}</style>
 </head>
@@ -158,6 +160,7 @@ function renderClientHtml(report: Report, client: NonNullable<Report['client']>,
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="${escape(`${report.tool.name} ${report.tool.version}`)}">
+${FAVICON}
 <title>${escape(checkName)}: ${escape(client.name)}</title>
 <style>${STYLES}${OVERVIEW_STYLES}${CLIENT_STYLES}${report.history ? CHART_STYLES : ''}</style>
 </head>

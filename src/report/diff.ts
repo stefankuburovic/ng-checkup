@@ -5,6 +5,7 @@ import { escape } from './escape.js';
 import { inline, STYLES } from './html.js';
 import { scoreBand } from './summary.js';
 import { palette } from './terminal.js';
+import { FAVICON } from './brand.js';
 
 const date = (side: DiffSide): string => side.generatedAt?.slice(0, 10) ?? '?';
 const signed = (value: number): string => (value > 0 ? `+${formatCount(value)}` : formatCount(value));
@@ -112,6 +113,7 @@ export function renderDiffHtml(report: DiffReport): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${FAVICON}
 <title>${escape(heading(report))}: before and after</title>
 <style>${STYLES}h2 { margin: 36px 0 12px; font-size: 20px; }</style>
 </head>

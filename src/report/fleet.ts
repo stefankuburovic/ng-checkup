@@ -5,6 +5,7 @@ import { escape } from './escape.js';
 import { STYLES } from './html.js';
 import { scoreBand } from './summary.js';
 import { palette } from './terminal.js';
+import { FAVICON } from './brand.js';
 
 /** The areas a row is poor or fair in, by title, worst first. */
 function weakAreas(report: FleetReport, row: FleetRow): { poor: string[]; fair: string[] } {
@@ -65,6 +66,7 @@ export function renderFleetHtml(report: FleetReport): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${FAVICON}
 <title>Angular fleet: ${report.rows.length} repositories</title>
 <style>${STYLES}table.projects th { white-space: nowrap; } table.projects td { vertical-align: top; }</style>
 </head>

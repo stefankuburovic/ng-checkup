@@ -35,6 +35,9 @@ function hasNestedLinks(html: string): boolean {
   return false;
 }
 
+/** The overall score the way the report computes it: good 100, fair 60, poor 20, averaged. */
+const overallScoreOf = (graded: CheckResult[]): number => Math.round(graded.reduce((sum, check) => sum + ({ good: 100, fair: 60, poor: 20 } as Record<string, number>)[check.grade]!, 0) / graded.length);
+
 const overviewOf = (html: string): string => html.slice(html.indexOf('<section class="ov"'), html.indexOf('</section>\n', html.lastIndexOf('class="ov-changes"')));
 
 describe('the HTML overview', () => {
@@ -87,7 +90,29 @@ describe('the HTML overview', () => {
 
   it('never nests a link in a link, and stays self-contained', () => {
     expect(hasNestedLinks(html)).toBe(false);
-    expect(html).not.toMatch(/<script|<link|@import|url\(|src="http/i);
+    // The favicon is a data URI and gradients are fragment references; nothing leaves the page.
+    expect(html).not.toMatch(/<script|<link(?! rel="icon" href="data:)|@import|url\((?!#)|src="http/i);
+  });
+
+  it('draws the graded areas as a radar around the score in the radial layout', () => {
+    const radial = renderHtml(godata, { overview: 'radial' });
+    expect(radial).toContain('data-variant="radial" data-coverage="ok" data-radar="on"');
+    const graded = godata.checks.filter((check) => check.grade !== 'info');
+    // One dot per graded area, numbered in the fixed check order, and the same number on its row.
+    expect(radial.match(/class="ov-radar-dot g-/g)).toHaveLength(graded.length);
+    expect(radial).toContain(`<text x="200" y="196" class="ov-radar-score">${overallScoreOf(graded)}</text>`);
+    expect(radial).toMatch(/<li class="ov-area g-poor" id="ov-version"><div class="ov-area-row"><span class="ov-axis" aria-hidden="true">1<\/span>/);
+    expect(radial).toMatch(/<li class="ov-area g-info" id="ov-dependencies"><div class="ov-area-row"><span class="ov-axis" aria-hidden="true"><\/span>/);
+    expect(radial).toContain('aria-label="Radar of 10 graded areas around the score');
+    expect(hasNestedLinks(radial)).toBe(false);
+    // Other layouts carry no radar.
+    expect(html).not.toContain('ov-radar"');
+  });
+
+  it('keeps the bar in the radial layout when fewer than three areas are graded', () => {
+    const few = renderHtml(report({ checks: checks(['poor', 'good']) }), { overview: 'radial' });
+    expect(few).toContain('<section class="ov" id="overview" data-variant="radial" data-coverage="low" aria-labelledby');
+    expect(few).not.toContain('<figure class="ov-radar"');
   });
 
   it('takes its layout from the overview option', () => {

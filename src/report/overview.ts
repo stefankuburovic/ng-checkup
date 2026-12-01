@@ -3,13 +3,20 @@ import { measuresOf } from '../baseline.js';
 import type { CheckResult, FileRef, Grade, Report } from '../types.js';
 import { editorName, editorUrl, type Editor } from './editor.js';
 import { escape } from './escape.js';
-import { gradeLabel, kindLabel, overallScore, scoreBand, sinceSentence } from './summary.js';
+import { GRADE_POINTS, gradeLabel, kindLabel, overallScore, scoreBand, sinceSentence } from './summary.js';
+import { markSvg } from './brand.js';
 import { trendSentence } from '../trend.js';
 
-/** The layouts of the overview block. The markup is the same in all of them; only CSS differs. */
-export type OverviewVariant = 'base' | 'ledger' | 'tiles' | 'columns' | 'changes';
+/**
+ * The layouts of the overview block. The markup is the same in all of them;
+ * only CSS differs, except `radial`, which also draws the areas as a radar.
+ */
+export type OverviewVariant = 'base' | 'ledger' | 'tiles' | 'columns' | 'changes' | 'radial';
 
-export const OVERVIEW_VARIANTS: readonly OverviewVariant[] = ['base', 'ledger', 'tiles', 'columns', 'changes'];
+export const OVERVIEW_VARIANTS: readonly OverviewVariant[] = ['base', 'ledger', 'tiles', 'columns', 'changes', 'radial'];
+
+/** The radar needs at least a triangle; with fewer graded areas the radial layout keeps the bar. */
+const RADAR_MIN_AREAS = 3;
 
 export function isOverviewVariant(value: string): value is OverviewVariant {
   return (OVERVIEW_VARIANTS as readonly string[]).includes(value);
@@ -64,10 +71,13 @@ export function renderOverview(report: Report, options: { editor: Editor; varian
 
   const verdict = verdictSentence(report, score, comparison?.score, since, low);
   const delta = scoreDelta(score, comparison?.score, since, comparison !== undefined);
+  // Radar axes follow the fixed check order; each area row carries its axis number.
+  const axes = new Map(graded.map((check, index) => [check.id, index + 1]));
+  const radar = options.variant === 'radial' && score !== undefined && graded.length >= RADAR_MIN_AREAS ? radarChart(graded, score) : '';
 
-  return `<section class="ov" id="overview" data-variant="${options.variant}" data-coverage="${low ? 'low' : 'ok'}" aria-labelledby="ov-title">
+  return `<section class="ov" id="overview" data-variant="${options.variant}" data-coverage="${low ? 'low' : 'ok'}"${radar ? ' data-radar="on"' : ''} aria-labelledby="ov-title">
   <header class="ov-head">
-    <p class="ov-eyebrow">Angular checkup</p>
+    <p class="ov-eyebrow">${markSvg(16, 'ov-mark')}Angular checkup</p>
     <h1 class="ov-title" id="ov-title">${escape(project.name)}</h1>
     <p class="ov-meta">${escape(meta)}</p>
     <p class="ov-dates">${escape(dates)}</p>
@@ -75,7 +85,7 @@ export function renderOverview(report: Report, options: { editor: Editor; varian
   </header>
 
   <div class="ov-verdict">
-    <div class="ov-score g-${band}">
+    ${radar}    <div class="ov-score g-${band}">
       <p class="ov-score-num"><span class="ov-score-value">${score ?? '–'}</span><span class="ov-score-max">/100</span></p>
       <p class="ov-band"><span class="ov-glyph" aria-hidden="true"></span>${score === undefined ? 'Not graded' : gradeLabel(band)}</p>
       ${delta ? `<p class="ov-delta" data-dir="${delta.dir}"><span class="ov-judge"><span class="ov-dir" aria-hidden="true"></span>${delta.word}</span><span>${escape(delta.text)}</span></p>` : ''}
@@ -104,7 +114,7 @@ ${projectsBlock(report)}
   <section class="ov-areas" aria-labelledby="ov-areas-h">
     <div class="ov-section-head"><h2 class="ov-h2" id="ov-areas-h">${plural(checks.length, 'area')}</h2><p class="ov-aside">Worst first · a row opens its findings${options.editor === 'none' ? '' : `, a file opens in ${escape(editorName(options.editor))}`}</p></div>
     <ol class="ov-area-list">
-      ${areas.map((check) => areaRow(check, comparison?.grades?.[check.id])).join('\n      ')}
+      ${areas.map((check) => areaRow(check, comparison?.grades?.[check.id], axes.get(check.id))).join('\n      ')}
     </ol>
   </section>
 
@@ -112,11 +122,57 @@ ${changesBlock(report, since)}
 </section>`;
 }
 
-/** One area: grade, name (the row's link), its summary, and the grade it had in the baseline when that differs. */
-function areaRow(check: CheckResult, was: Grade | undefined): string {
+/**
+ * One area: grade, name (the row's link), its summary, and the grade it had in
+ * the baseline when that differs. `axis` is its number on the radial chart,
+ * shown only by that layout.
+ */
+function areaRow(check: CheckResult, was: Grade | undefined, axis: number | undefined): string {
   const changed = was !== undefined && was !== check.grade && was !== 'info' && check.grade !== 'info';
   const dir = changed ? (GRADE_ORDER[check.grade] < GRADE_ORDER[was] ? 'worse' : 'better') : undefined;
-  return `<li class="ov-area g-${check.grade}" id="ov-${escape(check.id)}"><div class="ov-area-row"><span class="ov-grade"><span class="ov-glyph" aria-hidden="true"></span><span class="ov-grade-word">${gradeLabel(check.grade)}</span></span><a class="ov-area-name" href="#${escape(check.id)}">${escape(check.title)}</a><span class="ov-area-note">${inlineText(check.summary)}</span>${changed ? `<span class="ov-area-change" data-dir="${dir}"><span class="ov-dir" aria-hidden="true"></span><span class="ov-vh">Grade changed, </span>was ${gradeLabel(was!)}</span>` : ''}</div></li>`;
+  return `<li class="ov-area g-${check.grade}" id="ov-${escape(check.id)}"><div class="ov-area-row"><span class="ov-axis" aria-hidden="true">${axis ?? ''}</span><span class="ov-grade"><span class="ov-glyph" aria-hidden="true"></span><span class="ov-grade-word">${gradeLabel(check.grade)}</span></span><a class="ov-area-name" href="#${escape(check.id)}">${escape(check.title)}</a><span class="ov-area-note">${inlineText(check.summary)}</span>${changed ? `<span class="ov-area-change" data-dir="${dir}"><span class="ov-dir" aria-hidden="true"></span><span class="ov-vh">Grade changed, </span>was ${gradeLabel(was!)}</span>` : ''}</div></li>`;
+}
+
+/**
+ * The radial chart: one spoke per graded area at its grade's points, rings at
+ * 25 · 50 · 75 · 100, the overall score in the centre. The shape grows out of
+ * the score on load (CSS, skipped for reduced motion and print), so the first
+ * thing a reader sees is where the codebase stands and the second is which
+ * side it is thin on. The numbers match the area rows; the figure's label
+ * lists every area for a screen reader.
+ */
+function radarChart(graded: CheckResult[], score: number): string {
+  const centre = 200;
+  const outer = 150;
+  // 0 sits on the edge of the hub, not the centre, so a poor area (20 points) stays visible beside the score.
+  const hub = 34;
+  const radiusOf = (points: number): number => hub + ((outer - hub) * points) / 100;
+  const n = graded.length;
+  const point = (index: number, radius: number): [number, number] => {
+    const angle = -Math.PI / 2 + (index * 2 * Math.PI) / n;
+    return [centre + radius * Math.cos(angle), centre + radius * Math.sin(angle)];
+  };
+  const xy = ([x, y]: [number, number]): string => `${x.toFixed(1)},${y.toFixed(1)}`;
+  const points = graded.map((check, index) => point(index, radiusOf(GRADE_POINTS[check.grade as Exclude<Grade, 'info'>])));
+  const spokes = graded.map((_, index) => `M${xy(point(index, hub)).replace(',', ' ')} L${xy(point(index, outer)).replace(',', ' ')}`).join(' ');
+  const rings = [25, 50, 75, 100].map((points) => `<circle cx="${centre}" cy="${centre}" r="${radiusOf(points).toFixed(1)}" class="ov-radar-grid"/>`).join('');
+  const dots = graded.map((check, index) => { const [x, y] = points[index]!; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" class="ov-radar-dot g-${check.grade}"/>`; }).join('');
+  const labels = graded.map((_, index) => { const [x, y] = point(index, outer + 18); return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}">${index + 1}</text>`; }).join('');
+  const label = `Radar of ${n} graded areas around the score ${score} of 100: ${graded.map((check, index) => `${index + 1} ${check.title}, ${gradeLabel(check.grade)}`).join('; ')}.`;
+  return `<figure class="ov-radar" role="img" aria-label="${escape(label)}">
+      <svg viewBox="0 0 400 400" aria-hidden="true">
+        <defs><linearGradient id="ov-radar-ink" x1="60" y1="60" x2="340" y2="340" gradientUnits="userSpaceOnUse"><stop offset="0" class="ov-radar-a"/><stop offset="1" class="ov-radar-b"/></linearGradient></defs>
+        ${rings}<path d="${spokes}" class="ov-radar-grid"/>
+        <polygon points="${points.map(xy).join(' ')}" class="ov-radar-shape"/>
+        <g class="ov-radar-late">${dots}</g>
+        <g class="ov-radar-late ov-radar-labels">${labels}</g>
+        <circle cx="${centre}" cy="${centre}" r="${hub}" class="ov-radar-hub"/>
+        <text x="${centre}" y="${centre - 4}" class="ov-radar-score">${score}</text>
+        <text x="${centre}" y="${centre + 17}" class="ov-radar-max">/ 100</text>
+      </svg>
+      <figcaption>Rings at 25 · 50 · 75 · 100; numbers match the areas below.</figcaption>
+    </figure>
+    `;
 }
 
 /** The per-project scores of a multi-project workspace, worst first; each row links to its line in the detail table. */

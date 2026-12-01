@@ -1,4 +1,9 @@
-# ng-checkup
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/stefankuburovic/ng-checkup/main/docs/banner-dark.png">
+    <img alt="ng-checkup: a one-minute modernization report for any Angular codebase" src="https://raw.githubusercontent.com/stefankuburovic/ng-checkup/main/docs/banner-light.png" width="100%">
+  </picture>
+</h1>
 
 [![npm](https://img.shields.io/npm/v/ng-checkup-cli)](https://www.npmjs.com/package/ng-checkup-cli) [![CI](https://github.com/stefankuburovic/ng-checkup/actions/workflows/ci.yml/badge.svg)](https://github.com/stefankuburovic/ng-checkup/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/stefankuburovic/ng-checkup/blob/main/LICENSE) [![XERJ Corpus Hub contributor](https://hub.xerj.org/contributors/stefankuburovic/badge.svg)](https://hub.xerj.org/contributors/stefankuburovic) [![Ng Checkup MCP on mcprush](https://mcprush.com/badge/ng-checkup-mcp/score.svg)](https://mcprush.com/to/ng-checkup-mcp?ref=badge)
 
@@ -465,7 +470,7 @@ Defaults that changed between versions are applied per version: a component with
 
 `--report` is repeatable, so one run can write all three files.
 
-The HTML report opens with an overview a manager can read on its own: the score with its move since the baseline, every area's grade, and the measures that got better or worse. A grade is always a shape and a word, never colour alone. Everything in it is a link: a grade card to its areas, an area or a measure to its section, and every file to your editor at its line (`--editor`, VS Code by default, plain text on CI). `--overview ledger`, `tiles`, `columns` or `changes` lays the same overview out differently.
+The HTML report opens with an overview a manager can read on its own: the score with its move since the baseline, every area's grade, and the measures that got better or worse. A grade is always a shape and a word, never colour alone. Everything in it is a link: a grade card to its areas, an area or a measure to its section, and every file to your editor at its line (`--editor`, VS Code by default, plain text on CI). `--overview ledger`, `tiles`, `columns` or `changes` lays the same overview out differently, and `--overview radial` draws the graded areas as a radar around the score, so the shape shows at a glance which side the codebase is thin on.
 
 <details>
 <summary>All options</summary>
@@ -539,8 +544,9 @@ Options:
                          none on CI, where the paths are the runner's
       --overview <layout>
                          Layout of the HTML overview: base, ledger (one row
-                         per area), tiles, columns (by grade) or changes
-                         (what moved since the baseline first)
+                         per area), tiles, columns (by grade), changes
+                         (what moved since the baseline first) or radial
+                         (the areas as a radar around the score)
       --since <ref>      Keep only the findings in files changed since the merge
                          base of <ref> and HEAD (origin/main); grades, score
                          and baseline stay the whole repository's

@@ -1,7 +1,7 @@
 import type { CheckResult, Finding, Grade, ProjectSummary, Report, Severity } from '../types.js';
 
 /** Points per grade for the overall score. `info` is absent: it never counts. */
-const GRADE_POINTS: Record<Exclude<Grade, 'info'>, number> = { good: 100, fair: 60, poor: 20 };
+export const GRADE_POINTS: Record<Exclude<Grade, 'info'>, number> = { good: 100, fair: 60, poor: 20 };
 
 /** Severity order, most urgent first. */
 const SEVERITY_RANK: Record<Severity, number> = { high: 0, medium: 1, low: 2, info: 3 };

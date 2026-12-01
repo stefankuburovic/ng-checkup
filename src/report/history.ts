@@ -4,6 +4,7 @@ import { change, CHART_STYLES, historyCharts, movedMeasures } from './charts.js'
 import { escape } from './escape.js';
 import { STYLES } from './html.js';
 import { palette } from './terminal.js';
+import { FAVICON } from './brand.js';
 
 /** A point's commit as the reports show it: seven characters, or `working tree`. */
 function shortCommit(point: HistoryPoint): string {
@@ -63,6 +64,7 @@ export function renderHistoryHtml(report: HistoryReport): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${FAVICON}
 <title>History of ${escape(report.root)}</title>
 <style>${STYLES}${CHART_STYLES}h2 { margin: 36px 0 12px; font-size: 20px; }</style>
 </head>

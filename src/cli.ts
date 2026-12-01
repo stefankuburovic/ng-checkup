@@ -105,8 +105,9 @@ Options:
                          none on CI, where the paths are the runner's
       --overview <layout>
                          Layout of the HTML overview: base, ledger (one row
-                         per area), tiles, columns (by grade) or changes
-                         (what moved since the baseline first)
+                         per area), tiles, columns (by grade), changes
+                         (what moved since the baseline first) or radial
+                         (the areas as a radar around the score)
       --since <ref>      Keep only the findings in files changed since the merge
                          base of <ref> and HEAD (origin/main); grades, score
                          and baseline stay the whole repository's
