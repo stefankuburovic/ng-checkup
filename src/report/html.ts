@@ -16,7 +16,7 @@ import type { FileRef } from '../types.js';
 export interface HtmlOptions {
   /** Where a file link opens (default VS Code); `none` leaves paths as text. */
   editor?: Editor;
-  /** The overview layout (default `base`). */
+  /** The overview layout (default `radial`, with `base` and `tiles` as tabs beside it). */
   overview?: OverviewVariant;
   /**
    * How many files of a finding show before "and N more" (default 5). The
@@ -73,7 +73,7 @@ ${FAVICON}
 <body>
 ${contents.nav}
 <main>
-  ${renderOverview(report, { editor, variant: options.overview ?? 'base' })}
+  ${renderOverview(report, { editor, variant: options.overview ?? 'radial' })}
 
   ${
     priorities.length === 0

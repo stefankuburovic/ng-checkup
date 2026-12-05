@@ -104,10 +104,11 @@ Options:
                          else the editor whose terminal runs it, else vscode;
                          none on CI, where the paths are the runner's
       --overview <layout>
-                         Layout of the HTML overview: base, ledger (one row
-                         per area), tiles, columns (by grade), changes
-                         (what moved since the baseline first) or radial
-                         (the areas as a radar around the score)
+                         Layout of the HTML overview. radial (default), base
+                         and tiles are tabs of one overview, and this picks
+                         the one open first; ledger (one row per area),
+                         columns (by grade) and changes (what moved since the
+                         baseline first) stand alone
       --since <ref>      Keep only the findings in files changed since the merge
                          base of <ref> and HEAD (origin/main); grades, score
                          and baseline stay the whole repository's
@@ -389,7 +390,7 @@ export function parseCliArguments(argv: string[], environment: NodeJS.ProcessEnv
     ...(values.history ? { history: true } : {}),
     ...(values.trend !== undefined ? { trend: { path: resolve(values.trend), record: values['trend-record'] ?? false } } : {}),
     editor: (editor as Editor | undefined) ?? detectEditor(environment),
-    overview: (overview as OverviewVariant | undefined) ?? 'base',
+    overview: (overview as OverviewVariant | undefined) ?? 'radial',
     watch: values.watch ?? false,
     color: !values['no-color'] && environment['NO_COLOR'] === undefined && isTty,
     config: values.config,

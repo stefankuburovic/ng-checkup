@@ -486,7 +486,7 @@ Defaults that changed between versions are applied per version: a component with
 
 `--report` is repeatable, so one run can write all three files.
 
-The HTML report opens with an overview a manager can read on its own: the score with its move since the baseline, every area's grade, and the measures that got better or worse. A grade is always a shape and a word, never colour alone. Everything in it is a link: a grade card to its areas, an area or a measure to its section, and every file to your editor at its line (`--editor`, VS Code by default, plain text on CI). `--overview ledger`, `tiles`, `columns` or `changes` lays the same overview out differently, and `--overview radial` draws the graded areas as a radar around the score, so the shape shows at a glance which side the codebase is thin on.
+The HTML report opens with an overview a manager can read on its own: the score with its move since the baseline, every area's grade, and the measures that got better or worse. A grade is always a shape and a word, never colour alone. Everything in it is a link: a grade card to its areas, an area or a measure to its section, and every file to your editor at its line (`--editor`, VS Code by default, plain text on CI). It opens on a radar of the graded areas around the score, so the shape shows at a glance which side the codebase is thin on, with tabs for the same overview as a list or as tiles; the tabs need no script, and print shows the one that is open. `--overview base` or `tiles` opens another tab first, and `--overview ledger`, `columns` or `changes` lays the overview out on its own, without tabs.
 
 <details>
 <summary>All options</summary>
@@ -559,10 +559,11 @@ Options:
                          else the editor whose terminal runs it, else vscode;
                          none on CI, where the paths are the runner's
       --overview <layout>
-                         Layout of the HTML overview: base, ledger (one row
-                         per area), tiles, columns (by grade), changes
-                         (what moved since the baseline first) or radial
-                         (the areas as a radar around the score)
+                         Layout of the HTML overview. radial (default), base
+                         and tiles are tabs of one overview, and this picks
+                         the one open first; ledger (one row per area),
+                         columns (by grade) and changes (what moved since the
+                         baseline first) stand alone
       --since <ref>      Keep only the findings in files changed since the merge
                          base of <ref> and HEAD (origin/main); grades, score
                          and baseline stay the whole repository's

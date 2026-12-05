@@ -10,10 +10,19 @@ import { trendSentence } from '../trend.js';
 /**
  * The layouts of the overview block. The markup is the same in all of them;
  * only CSS differs, except `radial`, which also draws the areas as a radar.
+ * `radial`, `base` and `tiles` are tabs of one overview (see `TABBED`), and
+ * the variant only says which is open first; `radial` is the default.
  */
 export type OverviewVariant = 'base' | 'ledger' | 'tiles' | 'columns' | 'changes' | 'radial';
 
 export const OVERVIEW_VARIANTS: readonly OverviewVariant[] = ['base', 'ledger', 'tiles', 'columns', 'changes', 'radial'];
+
+/** The layouts the overview offers as tabs, in tab order, with their labels. */
+const TABBED: readonly { variant: OverviewVariant; label: string }[] = [
+  { variant: 'radial', label: 'Radar' },
+  { variant: 'base', label: 'List' },
+  { variant: 'tiles', label: 'Tiles' },
+];
 
 /** The radar needs at least a triangle; with fewer graded areas the radial layout keeps the bar. */
 const RADAR_MIN_AREAS = 3;
@@ -73,9 +82,13 @@ export function renderOverview(report: Report, options: { editor: Editor; varian
   const delta = scoreDelta(score, comparison?.score, since, comparison !== undefined);
   // Radar axes follow the fixed check order; each area row carries its axis number.
   const axes = new Map(graded.map((check, index) => [check.id, index + 1]));
-  const radar = options.variant === 'radial' && score !== undefined && graded.length >= RADAR_MIN_AREAS ? radarChart(graded, score) : '';
+  // The radar is drawn whenever the tabs are there and it can be, so the Radar tab works whichever opens first.
+  const tabbed = TABBED.some((tab) => tab.variant === options.variant);
+  const radar = tabbed && score !== undefined && graded.length >= RADAR_MIN_AREAS ? radarChart(graded, score) : '';
+  const tabs = tabbed ? TABBED.filter((tab) => tab.variant !== 'radial' || radar) : [];
+  const open = options.variant === 'radial' && !radar ? 'base' : options.variant;
 
-  return `<section class="ov" id="overview" data-variant="${options.variant}" data-coverage="${low ? 'low' : 'ok'}"${radar ? ' data-radar="on"' : ''} aria-labelledby="ov-title">
+  return `<section class="ov" id="overview" data-variant="${open}" data-coverage="${low ? 'low' : 'ok'}"${radar ? ' data-radar="on"' : ''} aria-labelledby="ov-title">
   <header class="ov-head">
     <p class="ov-eyebrow">${markSvg(16, 'ov-mark')}Angular checkup</p>
     <h1 class="ov-title" id="ov-title">${escape(project.name)}</h1>
@@ -83,7 +96,7 @@ export function renderOverview(report: Report, options: { editor: Editor; varian
     <p class="ov-dates">${escape(dates)}</p>
     ${notes.map((note) => `<p class="ov-dates">${escape(note)}</p>`).join('\n    ')}
   </header>
-
+${tabs.length > 0 ? `  <div class="ov-views" role="radiogroup" aria-label="Overview layout">${tabs.map((tab) => `<input class="ov-view-input" type="radio" name="ov-view" id="ov-view-${tab.variant}"${tab.variant === open ? ' checked' : ''}><label class="ov-view-label" for="ov-view-${tab.variant}">${tab.label}</label>`).join('')}</div>\n` : ''}
   <div class="ov-verdict">
     ${radar}    <div class="ov-score g-${band}">
       <p class="ov-score-num"><span class="ov-score-value">${score ?? '–'}</span><span class="ov-score-max">/100</span></p>

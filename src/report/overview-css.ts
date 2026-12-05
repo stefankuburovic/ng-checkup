@@ -420,24 +420,24 @@ a.ov-path:hover .ov-path-dir { color: var(--ov-text); }
 }
 
 /* B · Tiles: 15 tiles in a 5 × 3 grid; the tally shrinks to a legend. */
-.ov[data-variant="tiles"] .ov-tally { display: flex; flex-wrap: wrap; gap: 6px 20px; }
-.ov[data-variant="tiles"] .ov-tally-item { background: none; border: 0; }
-.ov[data-variant="tiles"] .ov-tally-link { gap: 6px; padding: 0; }
-.ov[data-variant="tiles"] .ov-tally-item .ov-glyph { font-size: 14px; }
-.ov[data-variant="tiles"] .ov-tally-count { font-size: 16px; }
-.ov[data-variant="tiles"] .ov-area-list { columns: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 0; background: none; border: 0; }
-.ov[data-variant="tiles"] .ov-area { border: 0; }
-.ov[data-variant="tiles"] .ov-area-row {
+.ov:has(#ov-view-tiles:checked) .ov-tally { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.ov:has(#ov-view-tiles:checked) .ov-tally-item { background: none; border: 0; }
+.ov:has(#ov-view-tiles:checked) .ov-tally-link { gap: 6px; padding: 0; }
+.ov:has(#ov-view-tiles:checked) .ov-tally-item .ov-glyph { font-size: 14px; }
+.ov:has(#ov-view-tiles:checked) .ov-tally-count { font-size: 16px; }
+.ov:has(#ov-view-tiles:checked) .ov-area-list { columns: auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; padding: 0; background: none; border: 0; }
+.ov:has(#ov-view-tiles:checked) .ov-area { border: 0; }
+.ov:has(#ov-view-tiles:checked) .ov-area-row {
   height: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
   padding: 14px;
   background: var(--ov-surface);
   border: 1px solid var(--ov-border); border-top: 4px solid var(--g); border-radius: var(--ov-radius-sm);
 }
-.ov[data-variant="tiles"] .ov-grade .ov-glyph { font-size: 18px; }
-.ov[data-variant="tiles"] .ov-area-name { font-size: 14px; line-height: 1.3; }
-.ov[data-variant="tiles"] .ov-area-change { margin-top: auto; }
-@media (max-width: 900px) { .ov[data-variant="tiles"] .ov-area-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .ov[data-variant="tiles"] .ov-area-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ov:has(#ov-view-tiles:checked) .ov-grade .ov-glyph { font-size: 18px; }
+.ov:has(#ov-view-tiles:checked) .ov-area-name { font-size: 14px; line-height: 1.3; }
+.ov:has(#ov-view-tiles:checked) .ov-area-change { margin-top: auto; }
+@media (max-width: 900px) { .ov:has(#ov-view-tiles:checked) .ov-area-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .ov:has(#ov-view-tiles:checked) .ov-area-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* C · Columns: the tally becomes four column heads, areas drop into their grade's column. */
 .ov[data-variant="columns"] .ov-verdict { grid-template-columns: minmax(0, 260px) minmax(0, 1fr); grid-template-rows: auto auto; padding: 0; background: none; border: 0; }
@@ -501,19 +501,31 @@ a.ov-path:hover .ov-path-dir { color: var(--ov-text); }
   .ov[data-variant="changes"] .ov-verdict { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* Tabs: radar, list (base) and tiles, one radio group in the overview, so the
+   reader switches without a script; the checked one decides the layout below.
+   The other layouts (--overview ledger, columns, changes) have no tabs. */
+.ov-views { display: flex; gap: 2px; width: fit-content; padding: 3px; border: 1px solid var(--ov-border); border-radius: var(--ov-radius-sm); background: var(--ov-surface); }
+.ov-view-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.ov-view-label { padding: 4px 12px; border-radius: 5px; color: var(--ov-muted); font-size: 13px; cursor: pointer; user-select: none; }
+.ov-view-label:hover { color: var(--ov-text); }
+.ov-view-input:checked + .ov-view-label { background: var(--ov-text); color: var(--ov-surface); }
+.ov-view-input:focus-visible + .ov-view-label { outline: 2px solid var(--ov-accent); outline-offset: 2px; }
+.ov:not(:has(#ov-view-radial:checked)) .ov-radar { display: none; }
+@media print { .ov-views { display: none; } }
+
 /* E · Radial: the areas as a radar around the score, in the brand inks.
    Only with data-radar="on" (three or more graded areas); otherwise it is base. */
-.ov[data-variant="radial"] {
+.ov:has(#ov-view-radial:checked) {
   --ov-brand-a: #F11653; --ov-brand-b: #8B2FB8; --ov-brand-fill: rgba(241, 22, 83, .14);
   --ov-accent: #C80C45; --ov-grid: var(--ov-border);
 }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ov[data-variant="radial"] { --ov-accent: #FF4D7D; --ov-brand-fill: rgba(241, 22, 83, .18); } }
-[data-theme="dark"] .ov[data-variant="radial"] { --ov-accent: #FF4D7D; --ov-brand-fill: rgba(241, 22, 83, .18); }
-.ov[data-radar="on"] .ov-verdict { grid-template-columns: minmax(0, 400px) minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; }
-.ov[data-radar="on"] .ov-radar { grid-row: 1 / span 3; margin: 0; }
-.ov[data-radar="on"] .ov-score { grid-row: auto; }
-.ov[data-radar="on"] :is(.ov-score-num, .ov-scale) { display: none; }
-.ov[data-radar="on"] .ov-summary { align-self: start; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .ov:has(#ov-view-radial:checked) { --ov-accent: #FF4D7D; --ov-brand-fill: rgba(241, 22, 83, .18); } }
+[data-theme="dark"] .ov:has(#ov-view-radial:checked) { --ov-accent: #FF4D7D; --ov-brand-fill: rgba(241, 22, 83, .18); }
+.ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-verdict { grid-template-columns: minmax(0, 400px) minmax(0, 1fr); grid-template-rows: auto auto 1fr; align-items: start; }
+.ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-radar { grid-row: 1 / span 3; margin: 0; }
+.ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-score { grid-row: auto; }
+.ov[data-radar="on"]:has(#ov-view-radial:checked) :is(.ov-score-num, .ov-scale) { display: none; }
+.ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-summary { align-self: start; }
 .ov-radar svg { display: block; width: 100%; height: auto; overflow: visible; }
 .ov-radar figcaption { margin-top: 6px; color: var(--ov-muted); font-family: var(--ov-mono); font-size: 11px; }
 .ov-radar-grid { fill: none; stroke: var(--ov-grid); stroke-width: 1; }
@@ -530,17 +542,17 @@ a.ov-path:hover .ov-path-dir { color: var(--ov-text); }
 }
 @keyframes ov-bloom { from { transform: scale(.03); opacity: .25; } to { transform: scale(1); opacity: 1; } }
 @keyframes ov-fade { from { opacity: 0; } to { opacity: 1; } }
-.ov[data-radar="on"] .ov-area-row { grid-template-columns: 1.5rem 4.75rem minmax(0, 1fr) auto; }
-.ov[data-radar="on"] .ov-axis { display: block; color: var(--ov-muted); font-family: var(--ov-mono); font-size: 11px; text-align: right; }
-.ov[data-radar="on"] .ov-area-change { grid-column: 4; }
-.ov[data-radar="on"] .ov-area-note { grid-column: 3 / -1; }
+.ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-area-row { grid-template-columns: 1.5rem 4.75rem minmax(0, 1fr) auto; }
+.ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-axis { display: block; color: var(--ov-muted); font-family: var(--ov-mono); font-size: 11px; text-align: right; }
+.ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-area-change { grid-column: 4; }
+.ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-area-note { grid-column: 3 / -1; }
 @media (max-width: 760px) {
-  .ov[data-radar="on"] .ov-verdict { grid-template-columns: minmax(0, 1fr); }
-  .ov[data-radar="on"] .ov-radar { grid-row: auto; max-width: 400px; width: 100%; justify-self: center; }
+  .ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-verdict { grid-template-columns: minmax(0, 1fr); }
+  .ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-radar { grid-row: auto; max-width: 400px; width: 100%; justify-self: center; }
 }
 @media print {
   .ov-radar-shape, .ov-radar-late { animation: none; }
-  .ov[data-variant="radial"] { --ov-brand-fill: rgba(241, 22, 83, .1); }
+  .ov:has(#ov-view-radial:checked) { --ov-brand-fill: rgba(241, 22, 83, .1); }
 }
 
 /* 10 · Print: the overview is page 1 of the PDF ----------------------- */

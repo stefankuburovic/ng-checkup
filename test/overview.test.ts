@@ -105,14 +105,30 @@ describe('the HTML overview', () => {
     expect(radial).toMatch(/<li class="ov-area g-info" id="ov-dependencies"><div class="ov-area-row"><span class="ov-axis" aria-hidden="true"><\/span>/);
     expect(radial).toContain('aria-label="Radar of 10 graded areas around the score');
     expect(hasNestedLinks(radial)).toBe(false);
-    // Other layouts carry no radar.
-    expect(html).not.toContain('ov-radar"');
+    // Radar is the default, and the layouts outside the tabs carry no radar.
+    expect(html).toContain('data-variant="radial" data-coverage="ok" data-radar="on"');
+    expect(renderHtml(godata, { overview: 'ledger' })).not.toContain('ov-radar"');
+  });
+
+  it('offers radar, list and tiles as tabs, opening the chosen one', () => {
+    const tabs = (page: string) => /<div class="ov-views"[^]*?<\/div>/.exec(page)?.[0] ?? '';
+    expect(tabs(html)).toBe(
+      '<div class="ov-views" role="radiogroup" aria-label="Overview layout"><input class="ov-view-input" type="radio" name="ov-view" id="ov-view-radial" checked><label class="ov-view-label" for="ov-view-radial">Radar</label><input class="ov-view-input" type="radio" name="ov-view" id="ov-view-base"><label class="ov-view-label" for="ov-view-base">List</label><input class="ov-view-input" type="radio" name="ov-view" id="ov-view-tiles"><label class="ov-view-label" for="ov-view-tiles">Tiles</label></div>',
+    );
+    const tiles = renderHtml(godata, { overview: 'tiles' });
+    expect(tabs(tiles)).toContain('id="ov-view-tiles" checked>');
+    // The radar is there behind its tab, so switching to it works.
+    expect(tiles).toContain('<figure class="ov-radar"');
+    expect(tabs(renderHtml(godata, { overview: 'columns' }))).toBe('');
   });
 
   it('keeps the bar in the radial layout when fewer than three areas are graded', () => {
     const few = renderHtml(report({ checks: checks(['poor', 'good']) }), { overview: 'radial' });
-    expect(few).toContain('<section class="ov" id="overview" data-variant="radial" data-coverage="low" aria-labelledby');
+    expect(few).toContain('<section class="ov" id="overview" data-variant="base" data-coverage="low" aria-labelledby');
     expect(few).not.toContain('<figure class="ov-radar"');
+    // Without a radar there is no Radar tab, and List opens.
+    expect(few).not.toContain('id="ov-view-radial"');
+    expect(few).toContain('id="ov-view-base" checked>');
   });
 
   it('takes its layout from the overview option', () => {
