@@ -116,6 +116,16 @@ export function migrationTarget(migration: NonNullable<Report['migration']>): st
   return migration.targetLabel ?? `Angular ${migration.to}`;
 }
 
+/** Where every check and finding id is documented; ids link to `${CHECKS_DOCS}#<id>`. */
+export const CHECKS_DOCS = 'https://github.com/stefankuburovic/ng-checkup/blob/main/docs/checks.md';
+
+/** One line on what ignore comments took out, for every format. Undefined when nothing was. */
+export function suppressedSentence(report: Pick<Report, 'suppressed'>): string | undefined {
+  const count = report.suppressed?.length ?? 0;
+  if (count === 0) return undefined;
+  return `${count === 1 ? '1 location' : `${count.toLocaleString('en-US').replace(/,/g, ' ')} locations`} silenced by \`ng-checkup-ignore\` comments, listed with their reasons; grades, score and measures still count ${count === 1 ? 'it' : 'them'}.`;
+}
+
 /**
  * The line every format shows for a `--since` run, so nobody reads a short
  * findings list as a clean repository. Undefined for a full run.

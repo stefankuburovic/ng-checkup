@@ -1,7 +1,7 @@
 import { formatCount, plural } from '../checks/context.js';
 import type { Grade, Report } from '../types.js';
 import { trendSentence } from '../trend.js';
-import { gradeLabel, overallScore, severityLabel, sinceSentence, topPriorities } from './summary.js';
+import { gradeLabel, overallScore, severityLabel, sinceSentence, suppressedSentence, topPriorities } from './summary.js';
 
 /**
  * The first line of every comment ng-checkup writes. The GitHub Action finds
@@ -39,6 +39,8 @@ export function renderComment(report: Report): string {
 
   const since = sinceSentence(report);
   if (since) lines.push(`_${since}_`, '');
+  const silenced = suppressedSentence(report);
+  if (silenced) lines.push(`_${silenced}_`, '');
 
   // Where the default branch is heading, beside what this change does to the baseline.
   const trend = report.trend ? trendSentence(report.trend) : undefined;

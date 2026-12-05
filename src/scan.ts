@@ -1,3 +1,4 @@
+import { withIgnores, type IgnoreComment } from './suppress.js';
 import { readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import ts from 'typescript';
@@ -157,6 +158,8 @@ export interface TemplateFact {
   speed: TemplateSpeedFacts;
   /** Lines with `ngSkipHydration`, of the file that holds the template. */
   skipHydration: number[];
+  /** `ng-checkup-ignore` comments of an external template; an inline one's are its component file's. Absent when there are none. */
+  ignores?: IgnoreComment[];
 }
 
 /**
@@ -197,6 +200,8 @@ export interface SourceFileFacts {
   isGenerated: boolean;
   /** Non-blank lines. */
   linesOfCode: number;
+  /** `ng-checkup-ignore` comments, inline templates included (see `ignoreCommentsIn`). Absent when there are none. */
+  ignores?: IgnoreComment[];
   imports: ImportFact[];
   components: ComponentFact[];
   ngModules: number;
@@ -347,6 +352,7 @@ export function scanSourceFile(root: string, absolutePath: string): SourceFileFa
     isSpec: isTestCode(path),
     isGenerated: isGeneratedFile(path, text),
     linesOfCode: countLinesOfCode(source),
+    ...withIgnores(text),
     imports: [],
     components: [],
     ngModules: 0,
@@ -1058,6 +1064,7 @@ export function scanTemplateFile(root: string, absolutePath: string): TemplateFa
     accessibility: accessibilityOf(text),
     speed: templateSpeedOf(text),
     skipHydration: skipHydrationLines(text),
+    ...withIgnores(text),
     firstLegacyLine: offset === undefined ? undefined : text.slice(0, offset).split('\n').length,
     ...(angularJs.attributes > 0 || angularJs.apps > 0 || angularJs.cdnVersion ? { angularJs } : {}),
   };

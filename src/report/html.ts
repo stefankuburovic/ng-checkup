@@ -6,7 +6,7 @@ import { CHART_STYLES, historySection } from './charts.js';
 import { escape } from './escape.js';
 import { FAVICON } from './brand.js';
 import { renderNotes } from './notes.js';
-import { formatDuration, gradeLabel, migrationTarget, overallScore, projectAreas, remainingCount, SCORE_EXPLANATION, severityLabel, topPriorities } from './summary.js';
+import { CHECKS_DOCS, formatDuration, gradeLabel, migrationTarget, overallScore, projectAreas, remainingCount, SCORE_EXPLANATION, severityLabel, suppressedSentence, topPriorities } from './summary.js';
 import type { Editor } from './editor.js';
 import { OVERVIEW_STYLES } from './overview-css.js';
 import { fileLink, OVERVIEW_CHANGE_LIMIT, projectAnchor, renderOverview, type OverviewVariant } from './overview.js';
@@ -100,6 +100,8 @@ ${contents.nav}
   ${report.plan ? planSection(report.plan) : ''}
 
   ${report.checks.map((check) => checkSection(check, file)).join('\n  ')}
+
+  ${report.suppressed && report.suppressed.length > 0 ? suppressedSection(report.suppressed, file) : ''}
 
   <footer>
     <p>${score === undefined ? '' : `Score: ${escape(SCORE_EXPLANATION)} `}File counts are static and need no build; deprecations come from the installed packages' own <code>@deprecated</code> tags.</p>
@@ -275,7 +277,7 @@ ${FAVICON}
     ${report.projects ? projectsSection(report) : ''}
     ${report.migration ? migrationSection(report.migration) : ''}
     ${plan ? planSection(plan) : ''}
-    ${report.checks.map((check) => checkSection(check, file)).join('\n  ')}
+    ${report.checks.map((check) => checkSection(check, file, false)).join('\n  ')}
   </div>
 
   <footer>
@@ -433,7 +435,7 @@ function overviewCard(check: CheckResult): string {
 }
 
 /** The full section of one check: summary, metric grid, findings. */
-function checkSection(check: CheckResult, file: FileList): string {
+function checkSection(check: CheckResult, file: FileList, ids = true): string {
   return `<section class="check" id="${check.id}" aria-labelledby="${check.id}-title">
     <div class="check-head">
       <h2 id="${check.id}-title">${escape(check.title)}</h2>
@@ -447,20 +449,30 @@ function checkSection(check: CheckResult, file: FileList): string {
       ${check.metrics.map((metric) => `<div class="metric"><dt>${escape(metric.label)}</dt><dd>${escape(String(metric.value))}</dd>${metric.hint ? `<dd class="hint">${escape(metric.hint)}</dd>` : ''}</div>`).join('\n      ')}
     </dl>`
     }
-    ${check.findings.length === 0 ? '' : `<ul class="findings">\n      ${check.findings.map((finding) => findingItem(finding, file)).join('\n      ')}\n    </ul>`}
+    ${check.findings.length === 0 ? '' : `<ul class="findings">\n      ${check.findings.map((finding) => findingItem(finding, file, ids ? `${check.id}.${finding.rule}` : undefined)).join('\n      ')}\n    </ul>`}
   </section>`;
 }
 
-/** One finding with its detail and example files. */
-function findingItem(finding: Finding, file: FileList): string {
+/** One finding with its detail and example files, and its id when the reader is the one who would silence it. */
+function findingItem(finding: Finding, file: FileList, id?: string): string {
   const files = finding.files ?? [];
   // Files the run counted but did not keep (an API caller's capped report) can only be named, not opened.
   const unlisted = remainingCount(finding);
   return `<li class="finding">
-        <div class="finding-head"><span class="chip sev-${finding.severity}">${severityLabel(finding.severity)}</span><strong>${inline(finding.message)}</strong></div>
+        <div class="finding-head"><span class="chip sev-${finding.severity}">${severityLabel(finding.severity)}</span><strong>${inline(finding.message)}</strong>${id ? `<a class="finding-id" href="${CHECKS_DOCS}#${escape(id)}" title="Finding id: what an ng-checkup-ignore comment names"><code>${escape(id)}</code></a>` : ''}</div>
         ${finding.detail ? `<p>${inline(finding.detail)}</p>` : ''}
         ${files.length === 0 ? '' : `<ul class="files">${files.slice(0, file.examples).map((ref) => `<li>${file.link(ref)}</li>`).join('')}${moreFiles(files.slice(file.examples), unlisted, file.link)}</ul>`}
       </li>`;
+}
+
+/** What ignore comments took out, each location with its id and reason, so silencing stays visible to whoever reads the report. */
+function suppressedSection(suppressed: NonNullable<Report['suppressed']>, file: FileList): string {
+  const rows = suppressed.map((entry) => `<tr><td><a href="${CHECKS_DOCS}#${escape(entry.id)}"><code>${escape(entry.id)}</code></a></td><td>${file.link({ path: entry.path, ...(entry.line !== undefined ? { line: entry.line } : {}) })}</td><td>${escape(entry.reason)}</td></tr>`);
+  return `<section class="check suppressed" id="suppressed">
+    <h2>Silenced</h2>
+    <p class="check-summary">${inline(suppressedSentence({ suppressed }) ?? '')}</p>
+    <div class="table-wrap"><table class="projects"><thead><tr><th>Finding</th><th>Where</th><th>Reason</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>
+  </section>`;
 }
 
 /**
@@ -591,6 +603,9 @@ h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.15; letter-spacing: -0.01e
 .findings { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .finding { min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; break-inside: avoid; }
 .finding-head { display: flex; gap: 10px; align-items: baseline; }
+.finding-id { margin-left: auto; flex: none; font-size: 12px; color: var(--muted); text-decoration: none; }
+.finding-id:hover { text-decoration: underline; }
+.suppressed td { vertical-align: top; }
 .finding p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
 .files { margin: 8px 0 0; padding: 8px 12px; list-style: none; background: var(--code-bg); border-radius: 6px; color: var(--muted); overflow-x: auto; }
 .files li { white-space: nowrap; line-height: 1.7; }

@@ -2,6 +2,15 @@ import type { BundleStats } from '../bundle.js';
 import type { CheckResult, FileRef, Finding, Grade, Measure } from '../types.js';
 import { applicationFiles, formatCount, plural, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'heavy-packages': 'Heavy packages loaded at startup',
+  'no-build-stats': 'No build stats file to read the bundle size from',
+  'initial-bundle-over-budget': 'Initial bundle over its budget',
+  'initial-bundle-parts': 'Largest parts of the initial bundle',
+  'no-lazy-loading': 'Nothing is loaded lazily',
+} as const satisfies Record<string, string>;
+
 /**
  * Packages with a well-known lighter way out, kept short and by hand. Only a
  * package whose cost is not in doubt belongs here: the point is a finding a
@@ -89,6 +98,7 @@ function heavyPackages(context: AnalysisContext): { findings: Finding[]; measure
     const size = measured ? '' : ' `ng build --stats-json` gives its real size.';
     const refs = files.length > 0 ? files : measured ? [{ path: measured.bundle.file }] : undefined;
     findings.push({
+      rule: 'heavy-packages' satisfies keyof typeof RULES,
       severity: measured ? 'medium' : 'low',
       message,
       detail: `${entry.advice}${pulled}${size}`,
@@ -128,7 +138,7 @@ export function bundleCheck(context: AnalysisContext): CheckResult {
       grade: 'info',
       summary: 'No build stats found, so the bundle size is not part of this report.',
       metrics: [],
-      findings: [{ severity: 'info', message: 'Run `ng build --stats-json` (or `nx build <app> --stats-json`) and re-run to include the bundle size' }, ...heavy.findings],
+      findings: [{ rule: 'no-build-stats' satisfies keyof typeof RULES, severity: 'info', message: 'Run `ng build --stats-json` (or `nx build <app> --stats-json`) and re-run to include the bundle size' }, ...heavy.findings],
       ...measures,
     };
   }
@@ -143,16 +153,18 @@ export function bundleCheck(context: AnalysisContext): CheckResult {
     if (grade !== 'good') {
       const limit = grade === 'poor' ? bundle.budget.error : bundle.budget.warning;
       findings.push({
+        rule: 'initial-bundle-over-budget' satisfies keyof typeof RULES,
         severity: grade === 'poor' ? 'high' : 'medium',
         message: `The initial bundle${name} is ${formatBytes(bundle.initialBytes)}, over its ${grade === 'poor' ? 'error' : 'warning'} budget of ${formatBudget(limit)}`,
         detail: `Everything in it is downloaded, parsed and run before the first screen.${top ? ` Largest parts: ${top}.` : ''} Lazy routes (\`loadComponent\`, \`loadChildren\`) and \`@defer\` move code out of it; a large package used on one screen is the usual first candidate.`,
         files: [{ path: bundle.file }],
       });
     } else if (top) {
-      findings.push({ severity: 'info', message: `Largest parts of the initial bundle${name}: ${top}`, files: [{ path: bundle.file }] });
+      findings.push({ rule: 'initial-bundle-parts' satisfies keyof typeof RULES, severity: 'info', message: `Largest parts of the initial bundle${name}: ${top}`, files: [{ path: bundle.file }] });
     }
     if (bundle.lazyChunks === 0 && bundle.initialBytes > 250 * 1000) {
       findings.push({
+        rule: 'no-lazy-loading' satisfies keyof typeof RULES,
         severity: 'low',
         message: `Nothing${name} is loaded lazily`,
         detail: 'The whole app ships in the initial bundle. Lazy routes split it per screen at no cost to the code that stays eager.',

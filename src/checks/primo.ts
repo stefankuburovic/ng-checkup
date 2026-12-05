@@ -3,6 +3,16 @@ import { hookSelector, NDE_CUSTOM_MODULE_ANGULAR, viewRootOf } from '../primo.js
 import type { CheckResult, FileRef, Finding, Grade } from '../types.js';
 import { formatCount, plural, verb, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'nde-no-carry-over': 'Primo VE customizations do not carry over to NDE',
+  'primo-hooks': 'Primo hooks to rebuild',
+  'parentctrl-reads': '`parentCtrl` reads to find again in NDE',
+  'primo-integrations': 'Third-party integrations to rebuild or replace',
+  'central-package': 'A central package shared by the views of a network',
+  'static-home-pages': 'Static home pages to move to the custom module',
+} as const satisfies Record<string, string>;
+
 /** One Primo VE view package (an `INST-VIEW` folder), or the central package shared by a network's views. */
 export interface PrimoView {
   /** The folder, `.` when the package is the repository itself. */
@@ -169,6 +179,7 @@ export function primoNdeCheck(context: AnalysisContext): CheckResult {
   const central = s.views.find((view) => view.central);
 
   findings.push({
+    rule: 'nde-no-carry-over' satisfies keyof typeof RULES,
     severity: 'high',
     message: 'Primo VE customizations do not carry over to NDE, announced as the only Primo UI from January 2028',
     detail: `The New Discovery Experience is extended through an Angular custom module (ExLibrisGroup/customModule, Angular ${NDE_CUSTOM_MODULE_ANGULAR}), where each customization is an Angular component mapped to an \`nde-…\` selector in \`selectorComponentMap\`. There is no hybrid route as for an AngularJS app: the package is rebuilt hook by hook, and it can be developed against the live view with the module's proxy mode before go-live.`,
@@ -178,6 +189,7 @@ export function primoNdeCheck(context: AnalysisContext): CheckResult {
     const examples = s.views.flatMap((view) => (view.firstHook ? [view.firstHook] : [])).slice(0, max);
     const common = [...new Set(s.views.flatMap((view) => view.hooks))].slice(0, 8);
     findings.push({
+      rule: 'primo-hooks' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `${plural(s.hooks, 'Primo hook')} to rebuild${s.views.length > 1 ? ` across ${plural(s.views.length, 'view')}` : ''}${s.components > 0 ? `, with ${plural(s.components, 'helper component')}` : ''}`,
       detail: `Each \`prm-…-after\`/\`-before\` slot the package fills becomes an Angular component in the custom module, mapped to the matching \`nde-…\` selector; NDE's names follow its own layout, so each slot's counterpart is found in the NDE UI first. Hooks used: ${common.map((hook) => `\`${hook}\``).join(', ')}${common.length < new Set(s.views.flatMap((view) => view.hooks)).size ? ', …' : ''}.`,
@@ -188,6 +200,7 @@ export function primoNdeCheck(context: AnalysisContext): CheckResult {
 
   if (s.parentCtrlReads > 0) {
     findings.push({
+      rule: 'parentctrl-reads' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `\`parentCtrl\` read in ${plural(s.parentCtrlReads, 'place')}`,
       detail: `\`parentCtrl\` is the VE hook's handle on the internal AngularJS controller of the Primo component it extends. NDE has no such controller: a custom component gets \`hostComponent\` (the Angular component instance, with a different shape) and reads the app state through NgRx selectors. Each read is found again there, and it is where most of the effort and the risk of a hook sits.${s.topParentCtrlPaths.length > 0 ? ` Read most: ${s.topParentCtrlPaths.map((entry) => `\`${entry.path}\` (${entry.reads})`).join(', ')}.` : ''}`,
@@ -198,6 +211,7 @@ export function primoNdeCheck(context: AnalysisContext): CheckResult {
 
   if (s.integrations.length > 0) {
     findings.push({
+      rule: 'primo-integrations' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `${plural(s.integrations.length, 'third-party integration')} to rebuild or replace`,
       detail: `${s.integrations.join(', ')}. Check each vendor for an NDE version first (Third Iron has announced one for BrowZine and LibKey); whatever has none is rebuilt as a component of the custom module.`,
@@ -206,6 +220,7 @@ export function primoNdeCheck(context: AnalysisContext): CheckResult {
 
   if (central && plainViews.length > 0) {
     findings.push({
+      rule: 'central-package' satisfies keyof typeof RULES,
       severity: 'info',
       message: `A central package and ${plural(plainViews.length, 'view')}`,
       detail:
@@ -218,6 +233,7 @@ export function primoNdeCheck(context: AnalysisContext): CheckResult {
   const homePages = [...new Set(s.views.flatMap((view) => view.homePages))];
   if (homePages.length > 0) {
     findings.push({
+      rule: 'static-home-pages' satisfies keyof typeof RULES,
       severity: 'low',
       message: `Static home pages in ${plural(homePages.length, 'language')} (${homePages.join(', ')})`,
       detail: 'They move to `src/assets/homepage/homepage_<lang>.html` of the custom module, with the CSS and images to `src/assets`. Mostly copying, but the markup is Angular now: AngularJS directives in it stop working.',

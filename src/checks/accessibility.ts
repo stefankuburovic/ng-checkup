@@ -3,17 +3,26 @@ import type { AccessibilityFacts } from '../accessibility.js';
 import type { CheckResult, Finding, Severity } from '../types.js';
 import { formatCount, plural, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'unlabelled-controls': 'Form controls without a label',
+  'unnamed-buttons': 'Buttons without a name',
+  'click-without-keyboard': 'Click handlers on non-interactive elements without a key handler',
+  'images-without-alt': 'Images without `alt`',
+  'positive-tabindex': '`tabindex` above 0',
+} as const satisfies Record<string, string>;
+
 /** One rule of the area: which list of a template's facts it reads, and how it reports. */
 interface Rule {
   key: keyof AccessibilityFacts;
-  measure: string;
+  measure: keyof typeof RULES;
   label: string;
   severity: Severity;
   message: (count: number) => string;
   detail: string;
 }
 
-const RULES: Rule[] = [
+const TEMPLATE_RULES: Rule[] = [
   {
     key: 'unlabelledControls',
     measure: 'unlabelled-controls',
@@ -69,10 +78,10 @@ const RULES: Rule[] = [
 export function accessibilityCheck(context: AnalysisContext): CheckResult {
   const templates = context.templates.filter((template) => !isTestCode(template.path));
   const findings: Finding[] = [];
-  const measures = RULES.map((rule) => {
+  const measures = TEMPLATE_RULES.map((rule) => {
     const hits = templates.filter((template) => template.accessibility[rule.key].length > 0);
     const count = hits.reduce((sum, template) => sum + template.accessibility[rule.key].length, 0);
-    if (count > 0) findings.push({ severity: rule.severity, message: rule.message(count), detail: rule.detail, files: hits.slice(0, context.maxExamples).map((template) => ({ path: template.path, line: template.accessibility[rule.key][0] })), count: hits.length });
+    if (count > 0) findings.push({ rule: rule.measure, severity: rule.severity, message: rule.message(count), detail: rule.detail, files: hits.slice(0, context.maxExamples).map((template) => ({ path: template.path, line: template.accessibility[rule.key][0] })), count: hits.length });
     return { id: rule.measure, label: rule.label, value: count };
   });
   const total = measures.reduce((sum, measure) => sum + measure.value, 0);
@@ -84,8 +93,8 @@ export function accessibilityCheck(context: AnalysisContext): CheckResult {
     id: 'accessibility',
     title: 'Accessibility',
     grade: 'info',
-    summary: total === 0 ? `No unlabelled control, unnamed button, mouse-only control or image without alt in ${plural(templates.length, 'template')}.` : `${plural(total, 'accessibility defect')} in ${plural(new Set(templates.filter((template) => RULES.some((rule) => template.accessibility[rule.key].length > 0)).map((template) => template.path)).size, 'template')}.`,
-    metrics: RULES.slice(0, 4).map((rule) => ({ label: rule.label, value: formatCount(measures.find((measure) => measure.id === rule.measure)!.value) })),
+    summary: total === 0 ? `No unlabelled control, unnamed button, mouse-only control or image without alt in ${plural(templates.length, 'template')}.` : `${plural(total, 'accessibility defect')} in ${plural(new Set(templates.filter((template) => TEMPLATE_RULES.some((rule) => template.accessibility[rule.key].length > 0)).map((template) => template.path)).size, 'template')}.`,
+    metrics: TEMPLATE_RULES.slice(0, 4).map((rule) => ({ label: rule.label, value: formatCount(measures.find((measure) => measure.id === rule.measure)!.value) })),
     findings,
     measures,
   };

@@ -2,6 +2,19 @@ import type { CheckResult, FileRef, Finding, Grade } from '../types.js';
 import { reportPath, type ConfigLocation } from '../workspace.js';
 import { applicationFiles, formatCount, plural, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'strict-null-checks-off': '`strictNullChecks` is off',
+  'strict-templates-off': '`strictTemplates` is off',
+  'no-implicit-any-off': '`noImplicitAny` is off',
+  'explicit-any': 'Explicit `any` in application code',
+  'suppressed-any': 'Explicit `any` kept on purpose under an eslint-disable',
+  'non-null-assertions': 'Non-null assertions (`x!`)',
+  'ts-suppressions': '`@ts-ignore` and `@ts-expect-error` comments',
+  'template-any-casts': '`$any()` casts in templates',
+  'untyped-form-files': 'Files importing `UntypedForm*` classes',
+} as const satisfies Record<string, string>;
+
 /**
  * Explicit `any` per 1 000 lines of application code above which the count is
  * a `medium` finding rather than a `low` one. Two per thousand lines is roughly
@@ -69,6 +82,7 @@ export function typeSafetyCheck(context: AnalysisContext): CheckResult {
   const findings: Finding[] = [];
   if (hasConfig && !strictNullChecks) {
     findings.push({
+      rule: 'strict-null-checks-off' satisfies keyof typeof RULES,
       severity: 'high',
       message: '`strictNullChecks` is off',
       ...at(flags?.strictNullChecks),
@@ -78,6 +92,7 @@ export function typeSafetyCheck(context: AnalysisContext): CheckResult {
   }
   if (hasConfig && !strictTemplates) {
     findings.push({
+      rule: 'strict-templates-off' satisfies keyof typeof RULES,
       severity: 'high',
       message: '`strictTemplates` is off',
       ...at(flags?.strictTemplates),
@@ -86,6 +101,7 @@ export function typeSafetyCheck(context: AnalysisContext): CheckResult {
   }
   if (hasConfig && !noImplicitAny) {
     findings.push({
+      rule: 'no-implicit-any-off' satisfies keyof typeof RULES,
       severity: 'medium',
       message: '`noImplicitAny` is off',
       detail: 'An unannotated parameter silently becomes `any`, and no lint rule that counts the word `any` can see it.',
@@ -95,6 +111,7 @@ export function typeSafetyCheck(context: AnalysisContext): CheckResult {
   if (anyCount > 0) {
     const examples = application.filter((file) => file.anyLines.length > 0).sort((left, right) => right.anyLines.length - left.anyLines.length);
     findings.push({
+      rule: 'explicit-any' satisfies keyof typeof RULES,
       severity: anyDensity > ANY_DENSITY_THRESHOLD ? 'medium' : 'low',
       message: `${formatCount(anyCount)} explicit \`any\` in application code (${anyDensity.toFixed(1)} per 1 000 lines)`,
       detail: 'Files with the most are listed first. Each `any` switches type checking off for everything that flows through it.',
@@ -104,6 +121,7 @@ export function typeSafetyCheck(context: AnalysisContext): CheckResult {
   }
   if (exemptAny > 0) {
     findings.push({
+      rule: 'suppressed-any' satisfies keyof typeof RULES,
       severity: 'info',
       message: `${formatCount(exemptAny)} more \`any\` on lines with an eslint-disable for \`no-explicit-any\``,
       detail: `Left out of the count${anyCount > 0 ? ' above' : ''}, the way \`no-explicit-any\` leaves them out, so the two numbers agree: these are the ones the code says are on purpose (a disable comment on the line, the line before, or a disable/enable block around it). They still switch type checking off where they stand, so each disable is worth a reason after \`--\`.`,
@@ -112,16 +130,17 @@ export function typeSafetyCheck(context: AnalysisContext): CheckResult {
     });
   }
   if (nonNull > 0) {
-    findings.push({ severity: 'low', message: `${plural(nonNull, 'non-null assertion')} (\`x!\`) in application code`, detail: 'Each tells the compiler a value cannot be `null` without proving it; under `strictNullChecks` they are where the remaining null errors hide.' });
+    findings.push({ rule: 'non-null-assertions' satisfies keyof typeof RULES, severity: 'low', message: `${plural(nonNull, 'non-null assertion')} (\`x!\`) in application code`, detail: 'Each tells the compiler a value cannot be `null` without proving it; under `strictNullChecks` they are where the remaining null errors hide.' });
   }
   if (suppressions > 0) {
-    findings.push({ severity: 'low', message: `${plural(suppressions, '`@ts-ignore` / `@ts-expect-error` comment')}`, detail: 'Each switches off checking for the next line, including errors nobody has seen yet.' });
+    findings.push({ rule: 'ts-suppressions' satisfies keyof typeof RULES, severity: 'low', message: `${plural(suppressions, '`@ts-ignore` / `@ts-expect-error` comment')}`, detail: 'Each switches off checking for the next line, including errors nobody has seen yet.' });
   }
   if (templateAnyCasts > 0) {
-    findings.push({ severity: 'low', message: `${plural(templateAnyCasts, '`$any()` cast')} in templates`, detail: 'The template equivalent of `as any`; usually a sign the component exposes a type the template cannot narrow.' });
+    findings.push({ rule: 'template-any-casts' satisfies keyof typeof RULES, severity: 'low', message: `${plural(templateAnyCasts, '`$any()` cast')} in templates`, detail: 'The template equivalent of `as any`; usually a sign the component exposes a type the template cannot narrow.' });
   }
   if (untypedForms.length > 0) {
     findings.push({
+      rule: 'untyped-form-files' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(untypedForms.length, 'file')} ${untypedForms.length === 1 ? 'imports' : 'import'} \`UntypedForm*\` classes`,
       detail: 'Typed reactive forms exist since Angular 14. The `Untyped*` aliases were the escape hatch `ng update` inserted so the upgrade would compile; each is a form whose values are still `any`.',

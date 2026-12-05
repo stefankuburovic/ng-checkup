@@ -2,6 +2,24 @@ import type { CheckResult, Finding, Grade } from '../types.js';
 import { majorOf, type TargetInfo, type WorkspaceInfo } from '../workspace.js';
 import { plural, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'majors-behind': 'Angular is one or more majors behind the latest',
+  'mismatched-angular-packages': '`@angular/*` packages on another major than `@angular/core`',
+  'webpack-builders': 'Projects still built with the webpack builder',
+  'end-of-life-packages': 'Packages that are end of life',
+  'production-optimization': 'Production build without `optimization`',
+  'production-aot': 'Production build without ahead-of-time compilation',
+  'production-build-optimizer': 'Production build with the build optimizer off',
+  'production-source-maps': 'Production build that publishes its source maps',
+  'production-budgets': 'Production build without `budgets`',
+  'production-output-hashing': 'Production build without hashed file names',
+  'duplicate-packages': 'Packages installed in more than one major',
+  'tslint-leftovers': '`tslint.json` files left over without TSLint',
+  'angular-eslint-off-major': 'angular-eslint on another major than Angular',
+  'eslint-missing-template-accessibility': 'ESLint without the angular-eslint template accessibility rules',
+} as const satisfies Record<string, string>;
+
 /**
  * Packages whose presence is a finding of its own, with what replaced them.
  * `runtime` entries ship to users (a dead UI library), the others are tooling.
@@ -63,18 +81,20 @@ export function versionCheck(context: AnalysisContext): CheckResult {
   const versionLabel = workspace.angular.installed ?? workspace.angular.declared ?? String(current);
   if (gap >= 3) {
     findings.push({
+      rule: 'majors-behind' satisfies keyof typeof RULES,
       severity: 'high',
       message: `Angular ${current} is ${gap} majors behind ${latestAngular.major} and out of support`,
       detail: `Angular supports each major for 18 months, so only the newest three get fixes; ${current} receives no security patches. \`ng update\` moves one major at a time, which makes this ${plural(gap, 'sequential upgrade step')}, each with its own migrations to review.`,
     });
   } else if (gap === 2) {
     findings.push({
+      rule: 'majors-behind' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `Angular ${current} is two majors behind and in its last months of LTS`,
       detail: `Support for ${current} ends when Angular ${latestAngular.major + 1} ships, roughly six months after ${latestAngular.major}. Two \`ng update\` steps bring it current.`,
     });
   } else if (gap === 1) {
-    findings.push({ severity: 'low', message: `One major behind (${current} → ${latestAngular.major})`, detail: 'Supported, but the next release will make it two.' });
+    findings.push({ rule: 'majors-behind' satisfies keyof typeof RULES, severity: 'low', message: `One major behind (${current} → ${latestAngular.major})`, detail: 'Supported, but the next release will make it two.' });
   }
 
   const mismatched = Object.keys(workspace.dependencies)
@@ -83,6 +103,7 @@ export function versionCheck(context: AnalysisContext): CheckResult {
     .filter((entry) => entry.major !== undefined && entry.major !== current);
   if (mismatched.length > 0) {
     findings.push({
+      rule: 'mismatched-angular-packages' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `${plural(mismatched.length, 'Angular package')} on a different major than @angular/core ${current}`,
       detail: `${mismatched.map((entry) => `${entry.name} ${entry.major}`).join(', ')}. Angular packages are released in lockstep and only tested against the same major; a mixed set is usually a half-finished upgrade.`,
@@ -96,6 +117,7 @@ export function versionCheck(context: AnalysisContext): CheckResult {
   const webpackProjects = [...new Set(workspace.targets.filter((target) => WEBPACK_BUILDERS.has(target.builder) && !esbuildProjects.has(target.project)).map((target) => target.project))];
   if (webpackProjects.length > 0) {
     findings.push({
+      rule: 'webpack-builders' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `${plural(webpackProjects.length, 'project')} still built with the webpack builder`,
       detail: `The esbuild-based \`application\` builder has been the default since Angular 17 and builds several times faster. \`ng update @angular/cli --name use-application-builder\` migrates the configuration. Projects: ${webpackProjects.join(', ')}.`,
@@ -104,7 +126,7 @@ export function versionCheck(context: AnalysisContext): CheckResult {
 
   const endOfLife = END_OF_LIFE_PACKAGES.filter((entry) => entry.name in workspace.dependencies);
   for (const entry of endOfLife) {
-    findings.push({ severity: entry.runtime ? 'high' : 'medium', message: `\`${entry.name}\` is end of life`, detail: entry.note });
+    findings.push({ rule: 'end-of-life-packages' satisfies keyof typeof RULES, severity: entry.runtime ? 'high' : 'medium', message: `\`${entry.name}\` is end of life`, detail: entry.note });
   }
 
   const production = productionBuildIssues(workspace);
@@ -113,6 +135,7 @@ export function versionCheck(context: AnalysisContext): CheckResult {
     if (hits.length === 0) continue;
     const files = [...new Set(hits.map((entry) => entry.file))];
     findings.push({
+      rule: issue.rule,
       severity: issue.severity,
       message: `${issue.message}${hits.length > 1 || workspace.projects.length > 1 ? ` (${hits.map((entry) => entry.project).join(', ')})` : ''}`,
       detail: issue.detail,
@@ -124,6 +147,7 @@ export function versionCheck(context: AnalysisContext): CheckResult {
   const duplicates = context.duplicatePackages;
   if (duplicates && duplicates.packages.length > 0) {
     findings.push({
+      rule: 'duplicate-packages' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(duplicates.packages.length, 'package')} installed in more than one major: ${duplicates.packages.map((entry) => `\`${entry.name}\` ${entry.versions.join(' and ')}`).join(', ')}`,
       detail: `Two majors of \`rxjs\` or an Angular package mean two copies in the bundle when both reach the browser, and \`instanceof\` or dependency injection that fails between them: an \`Observable\` of one is not one of the other. Usually a library pins the older major; \`npm ls ${duplicates.packages[0]!.name}\` shows which, and an update of that library or an \`overrides\` entry removes it. A copy only a build tool uses never reaches the browser${duplicates.file === 'package-lock.json' ? ', and those are left out here' : ', which this lockfile cannot tell apart'}.`,
@@ -159,39 +183,45 @@ export function versionCheck(context: AnalysisContext): CheckResult {
 }
 
 /** What each production-build issue says. Severity follows what users pay: a slower app is medium, the rest low. */
-const PRODUCTION_ISSUES: Array<{ id: string; severity: 'medium' | 'low'; message: string; detail: string }> = [
+const PRODUCTION_ISSUES: Array<{ id: string; rule: keyof typeof RULES; severity: 'medium' | 'low'; message: string; detail: string }> = [
   {
     id: 'optimization',
+    rule: 'production-optimization',
     severity: 'medium',
     message: 'Production build without optimization',
     detail: '`optimization: false` in the production configuration ships unminified scripts and styles with dead code left in, often several times the size. Remove the setting, or set it to true.',
   },
   {
     id: 'aot',
+    rule: 'production-aot',
     severity: 'medium',
     message: 'Production build without ahead-of-time compilation',
     detail: '`aot: false` ships the Angular compiler and compiles every template in the browser at startup. AOT has been the default since Angular 9; remove the setting.',
   },
   {
     id: 'build-optimizer',
+    rule: 'production-build-optimizer',
     severity: 'low',
     message: 'Production build with the build optimizer off',
     detail: '`buildOptimizer: false` on the webpack builder leaves Angular decorators and dead code in the bundle. Remove the setting; the esbuild `application` builder does this by itself.',
   },
   {
     id: 'source-maps',
+    rule: 'production-source-maps',
     severity: 'low',
     message: 'Production build publishes its source maps',
     detail: 'With `sourceMap: true` the browser downloads the original TypeScript, comments included, for anyone to read in the developer tools. If an error tracker needs the maps, `"sourceMap": { "scripts": true, "hidden": true }` writes them without the reference in the bundle, so they can be uploaded and kept off the server.',
   },
   {
     id: 'budgets',
+    rule: 'production-budgets',
     severity: 'low',
     message: 'Production build without budgets',
     detail: 'Without `budgets` the build never warns when the initial bundle grows. New projects get an `initial` budget of 500 kB to warn and 1 MB to fail; set one near today\'s size so the next large dependency is noticed in review.',
   },
   {
     id: 'output-hashing',
+    rule: 'production-output-hashing',
     severity: 'low',
     message: 'Production build without hashed file names',
     detail: 'Without `outputHashing: "all"` the file names stay the same between releases, so a browser or CDN can keep serving yesterday\'s `main.js` with today\'s `index.html`. New projects set it in the production configuration.',
@@ -266,6 +296,7 @@ function lintIssues(context: AnalysisContext): Array<{ finding: Finding; weight:
     issues.push({
       weight: lint.tslintConfigs.length,
       finding: {
+        rule: 'tslint-leftovers' satisfies keyof typeof RULES,
         severity: 'low',
         message: `${plural(lint.tslintConfigs.length, '`tslint.json`', '`tslint.json` files')} left over without TSLint`,
         detail: 'TSLint is not a dependency any more, so nothing reads these files; they only suggest rules that are not checked. Delete them, and move any rule still wanted to the ESLint config.',
@@ -282,6 +313,7 @@ function lintIssues(context: AnalysisContext): Array<{ finding: Finding; weight:
     issues.push({
       weight: 1,
       finding: {
+        rule: 'angular-eslint-off-major' satisfies keyof typeof RULES,
         severity: 'low',
         message: `angular-eslint on another major than Angular ${angular}: ${offMajor.map((entry) => `\`${entry.name}\` ${entry.major}`).join(', ')}`,
         detail: `angular-eslint releases one major per Angular major and is tested against that one, so an older one may not parse newer template syntax (control flow, \`@let\`, signal inputs) and its rules miss the newer APIs. \`ng update angular-eslint\` (or \`@angular-eslint/schematics\` on older setups) moves it with Angular.`,
@@ -294,6 +326,7 @@ function lintIssues(context: AnalysisContext): Array<{ finding: Finding; weight:
     issues.push({
       weight: 1,
       finding: {
+        rule: 'eslint-missing-template-accessibility' satisfies keyof typeof RULES,
         severity: 'low',
         message: 'ESLint runs angular-eslint without its template accessibility rules',
         detail: 'angular-eslint ships rules that catch in the editor what the accessibility area finds afterwards: images without `alt`, controls without a label, click handlers without a key handler. Add `angular.configs.templateAccessibility` to the HTML block of a flat config, or `plugin:@angular-eslint/template/accessibility` to the `extends` of an `.eslintrc`. A config that takes its rules from a shared package cannot be read here, so check that package if it is one.',

@@ -1,7 +1,7 @@
 import { trendSentence } from '../trend.js';
 import { formatCount, plural } from '../checks/context.js';
 import type { Report } from '../types.js';
-import { formatDuration, formatLocation, gradeLabel, kindLabel, migrationTarget, overallScore, projectAreas, remainingCount, SCORE_EXPLANATION, severityLabel, sinceSentence, topPriorities } from './summary.js';
+import { formatDuration, formatLocation, gradeLabel, kindLabel, migrationTarget, overallScore, projectAreas, remainingCount, SCORE_EXPLANATION, severityLabel, sinceSentence, suppressedSentence, topPriorities } from './summary.js';
 
 /**
  * Renders the report as GitHub-flavoured Markdown, for a pull request, a
@@ -21,6 +21,8 @@ export function renderMarkdown(report: Report): string {
   );
   const since = sinceSentence(report);
   if (since) lines.push(`**${since}**`, '');
+  const silenced = suppressedSentence(report);
+  if (silenced) lines.push(`_${silenced}_`, '');
   if (score !== undefined) lines.push(`**Score: ${score}/100.** ${SCORE_EXPLANATION}`, '');
   const trend = report.trend ? trendSentence(report.trend) : undefined;
   if (trend) {
@@ -97,13 +99,19 @@ export function renderMarkdown(report: Report): string {
       lines.push('');
     }
     for (const finding of check.findings) {
-      lines.push(`- **${severityLabel(finding.severity)}:** ${finding.message}`);
+      lines.push(`- **${severityLabel(finding.severity)}:** ${finding.message} <sub>\`${check.id}.${finding.rule}\`</sub>`);
       if (finding.detail) lines.push(`  ${finding.detail}`);
       for (const file of finding.files ?? []) lines.push(`  - \`${formatLocation(file)}\``);
       const more = remainingCount(finding);
       if (more > 0) lines.push(`  - and ${formatCount(more)} more`);
     }
     if (check.findings.length > 0) lines.push('');
+  }
+
+  if (report.suppressed && report.suppressed.length > 0) {
+    lines.push('## Silenced', '', '| Finding | Where | Reason |', '| --- | --- | --- |');
+    for (const entry of report.suppressed) lines.push(`| \`${entry.id}\` | \`${formatLocation(entry)}\` | ${cell(entry.reason)} |`);
+    lines.push('');
   }
 
   lines.push('---', '', `Generated ${report.generatedAt.slice(0, 10)} by ${report.tool.name} ${report.tool.version} in ${formatDuration(report.durationMs)}.`, '');

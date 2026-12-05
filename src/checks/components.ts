@@ -3,6 +3,24 @@ import type { ComponentFact, SourceFileFacts } from '../scan.js';
 import type { CheckResult, FileRef, Finding, Grade, Metric } from '../types.js';
 import { applicationFiles, countCalls, formatCount, percent, plural, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'module-components': 'Components still declared in NgModules',
+  'decorator-inputs-outputs': '`@Input()` and `@Output()` decorators instead of signal inputs and outputs',
+  'legacy-control-flow': '`*ngIf`, `*ngFor` and `[ngSwitch]` instead of built-in control flow',
+  'manual-subscriptions': 'Manual `.subscribe()` calls in components and directives',
+  'unended-subscriptions': '`.subscribe()` calls in components and directives that nothing ever ends',
+  'hardcoded-colors': 'Colour literals outside the design tokens',
+  'untracked-ngfor': '`*ngFor` loops without `trackBy`',
+  'track-by-index': '`@for` loops tracked by `$index`',
+  'template-method-calls': 'Method calls in template bindings',
+  'template-getter-calls': 'Expensive getters read in template bindings',
+  'impure-pipes': 'Impure pipes in use',
+  'unoptimized-images': '`<img>` tags without `NgOptimizedImage`',
+  'nested-subscriptions': 'A `.subscribe()` with another `.subscribe()` inside',
+  'animations-package': 'Files using the deprecated `@angular/animations` package',
+} as const satisfies Record<string, string>;
+
 /** Calls that declare a signal input, including two-way `model()` bindings. */
 const SIGNAL_INPUTS = ['input', 'input.required', 'model', 'model.required'].map((name) => `@angular/core#${name}`);
 /** Calls that declare a function-based output. */
@@ -55,6 +73,7 @@ export function componentsCheck(context: AnalysisContext): CheckResult {
   const findings: Finding[] = [];
   if (moduleBased.length > 0) {
     findings.push({
+      rule: 'module-components' satisfies keyof typeof RULES,
       severity: standaloneShare < 50 ? 'medium' : 'low',
       message: `${plural(moduleBased.length, 'component')} still declared in NgModules (${plural(ngModules, 'NgModule')} in total)`,
       detail:
@@ -65,6 +84,7 @@ export function componentsCheck(context: AnalysisContext): CheckResult {
   }
   if (decoratorInputs + decoratorOutputs > 0) {
     findings.push({
+      rule: 'decorator-inputs-outputs' satisfies keyof typeof RULES,
       severity: signalInputShare < 50 ? 'medium' : 'low',
       message: `${plural(decoratorInputs, '`@Input()` decorator')} and ${plural(decoratorOutputs, '`@Output()` decorator')} left`,
       detail:
@@ -76,6 +96,7 @@ export function componentsCheck(context: AnalysisContext): CheckResult {
   if (totals.legacy > 0 && !controlFlowDeprecated) {
     // When NgIf is deprecated in the installed version the deprecated-APIs check reports this instead.
     findings.push({
+      rule: 'legacy-control-flow' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(totals.legacy, 'use')} of \`*ngIf\`, \`*ngFor\` and \`[ngSwitch]\``,
       detail: 'Built-in control flow (`@if`, `@for`, `@switch`) is available from Angular 17. `ng generate @angular/core:control-flow` migrates most templates automatically.',
@@ -89,6 +110,7 @@ export function componentsCheck(context: AnalysisContext): CheckResult {
   const unbound = subscribeFiles.reduce((sum, file) => sum + file.manualSubscribes.filter((entry) => !entry.bound).length, 0);
   if (subscribes > 0) {
     findings.push({
+      rule: 'manual-subscriptions' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(subscribes, 'manual `.subscribe()` call')} in components and directives${unbound > 0 ? `, ${formatCount(unbound)} not tied to the component's lifetime` : ''}`,
       detail: `Each one moves state by hand: \`toSignal()\` or the \`async\` pipe let Angular own the subscription, and a signal is what OnPush and zoneless change detection track. "Tied to the lifetime" means \`takeUntilDestroyed\`, \`takeUntil\`, \`take\` or \`first\` in the chain; the others end only through an explicit \`unsubscribe()\`, or never.`,
@@ -101,6 +123,7 @@ export function componentsCheck(context: AnalysisContext): CheckResult {
   const unended = unendedFiles.reduce((sum, file) => sum + file.manualSubscribes.filter((entry) => entry.unended).length, 0);
   if (unended > 0) {
     findings.push({
+      rule: 'unended-subscriptions' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(unended, '`.subscribe()` call')} in components and directives that nothing ever ends`,
       detail: `No \`takeUntilDestroyed\`, \`takeUntil\`, \`take\` or \`first\` in the chain, and no cleanup anywhere in the class (\`ngOnDestroy\`, \`unsubscribe()\`, \`DestroyRef\`). When the source outlives the component (a service, a store, \`router.events\`, \`interval\`, \`fromEvent(window)\`), the subscription keeps the destroyed component in memory and its callback keeps running, once more each time the component is created. Calls to \`HttpClient\`, \`ActivatedRoute\`, a form's \`valueChanges\`, a dialog's close event and the component's own subjects are left out, since those complete or die with the component. A service call that completes after one value (a GraphQL query, a notification) cannot be told apart from the code and is counted; for those \`take(1)\` documents it. \`takeUntilDestroyed()\` or \`toSignal()\` fixes the rest.`,
@@ -119,6 +142,7 @@ export function componentsCheck(context: AnalysisContext): CheckResult {
   const hardcodedColors = colorFiles.reduce((sum, entry) => sum + entry.lines.length, 0);
   if (hardcodedColors > 0) {
     findings.push({
+      rule: 'hardcoded-colors' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(hardcodedColors, 'colour literal')} outside the design tokens`,
       detail: 'A theme (dark mode, a brand per customer, high contrast) changes the tokens: CSS custom properties, SCSS or Less variables. A colour written straight into a rule (`color: #fff`, `rgba(0, 0, 0, .1)`, `white`) or an inline `style` does not change with them and shows up wrong in the other theme. A value given to a custom property or a variable is a token definition and not counted, and files named for the tokens (`_tokens.scss`, `variables.less`, `theme.css`, `palette.scss`, `colors.scss`) are skipped. Replace each with `var(--token)` or the variable.',
@@ -132,7 +156,7 @@ export function componentsCheck(context: AnalysisContext): CheckResult {
   for (const rule of SPEED_RULES) {
     const hits = speed[rule.key];
     const count = hits.reduce((sum, hit) => sum + hit.lines.length, 0);
-    if (count > 0 && (rule.fromMajor === undefined || (major !== undefined && major >= rule.fromMajor))) findings.push({ severity: 'low', message: rule.message(count), detail: rule.detail, files: hits.slice(0, context.maxExamples).map((hit): FileRef => ({ path: hit.path, line: hit.lines[0] })), count: hits.length });
+    if (count > 0 && (rule.fromMajor === undefined || (major !== undefined && major >= rule.fromMajor))) findings.push({ rule: rule.measure, severity: 'low', message: rule.message(count), detail: rule.detail, files: hits.slice(0, context.maxExamples).map((hit): FileRef => ({ path: hit.path, line: hit.lines[0] })), count: hits.length });
   }
 
   // Subscriptions nested in subscriptions, in all application code: each value of the outer stream starts the inner one again and nothing cancels the last. Outside the grade.
@@ -140,6 +164,7 @@ export function componentsCheck(context: AnalysisContext): CheckResult {
   const nestedCount = nested.reduce((sum, entry) => sum + entry.lines.length, 0);
   if (nestedCount > 0) {
     findings.push({
+      rule: 'nested-subscriptions' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(nestedCount, '\`.subscribe()\`')} with another \`.subscribe()\` inside`,
       detail: 'Every value of the outer stream starts the inner one again, nothing cancels the previous run, and an error in the inner one is easy to lose. One pipe says what is meant: `switchMap` when only the latest matters (a search), `concatMap` to keep order, `mergeMap` to run in parallel, `forkJoin` or `combineLatest` to wait for several. Counted in components, services and guards alike; each outer call once.',
@@ -159,6 +184,7 @@ export function componentsCheck(context: AnalysisContext): CheckResult {
   });
   if (animationFiles.length > 0 && major !== undefined && major >= 20) {
     findings.push({
+      rule: 'animations-package' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(animationFiles.length, 'file')} ${animationFiles.length === 1 ? 'uses' : 'use'} the \`@angular/animations\` package`,
       detail:
@@ -211,7 +237,7 @@ interface SpeedFacts {
   images: SpeedHits;
 }
 
-const SPEED_RULES: { key: keyof SpeedFacts; measure: string; label: string; message: (count: number) => string; detail: string; fromMajor?: number }[] = [
+const SPEED_RULES: { key: keyof SpeedFacts; measure: keyof typeof RULES; label: string; message: (count: number) => string; detail: string; fromMajor?: number }[] = [
   {
     key: 'untrackedLoops',
     measure: 'untracked-ngfor',

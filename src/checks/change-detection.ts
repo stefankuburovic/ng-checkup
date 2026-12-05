@@ -2,6 +2,15 @@ import type { ComponentFact } from '../scan.js';
 import type { CheckResult, FileRef, Finding, Grade } from '../types.js';
 import { applicationFiles, callSites, countCalls, filesImporting, formatCount, percent, plural, specFiles, verb, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'zone-js-change-detection': 'Change detection still runs on zone.js',
+  'zoneless-unavailable': 'Zoneless change detection needs a newer Angular',
+  'eager-components': 'Components with eager change detection instead of OnPush',
+  'zone-test-helpers': 'Zone-based test helper calls (`fakeAsync`, `tick`, `waitForAsync`)',
+  'ngzone-files': 'Files injecting `NgZone`',
+} as const satisfies Record<string, string>;
+
 /** Test helpers that only work with zone.js loaded. */
 const ZONE_TEST_HELPERS = ['fakeAsync', 'waitForAsync', 'tick', 'flush', 'flushMicrotasks', 'discardPeriodicTasks'].map((name) => `@angular/core/testing#${name}`);
 
@@ -42,16 +51,18 @@ export function changeDetectionCheck(context: AnalysisContext): CheckResult {
   // an AngularJS app would otherwise be told to go zoneless.
   if (!zoneless && (major === undefined ? components.length > 0 : major >= 20)) {
     findings.push({
+      rule: 'zone-js-change-detection' satisfies keyof typeof RULES,
       severity: 'medium',
       message: 'Change detection still runs on zone.js',
       detail: `${zonelessByDefault ? 'Zoneless is the default since Angular 21; this app opts back into zone.js with `provideZoneChangeDetection()`.' : 'Zoneless change detection is stable since Angular 20.2 (`provideZonelessChangeDetection()`) and the default from 21.'} It removes zone.js from the bundle and the cost of patching every async API, but every component then has to notify Angular itself, through signals, \`markForCheck()\`, the async pipe or event bindings. OnPush coverage below shows how much of the app already does.`,
     });
   } else if (!zoneless && major !== undefined) {
-    findings.push({ severity: 'info', message: 'Zoneless change detection needs Angular 20.2 or newer', detail: 'Upgrade first; OnPush coverage is the preparation that pays off now.' });
+    findings.push({ rule: 'zoneless-unavailable' satisfies keyof typeof RULES, severity: 'info', message: 'Zoneless change detection needs Angular 20.2 or newer', detail: 'Upgrade first; OnPush coverage is the preparation that pays off now.' });
   }
 
   if (components.length > 0 && eager.length > 0) {
     findings.push({
+      rule: 'eager-components' satisfies keyof typeof RULES,
       severity: onPushShare < 50 ? 'medium' : 'low',
       message: `${plural(eager.length, 'component')} ${verb(eager.length, 'uses', 'use')} eager change detection (${100 - onPushShare}%)`,
       detail: onPushByDefault
@@ -64,6 +75,7 @@ export function changeDetectionCheck(context: AnalysisContext): CheckResult {
 
   if (zoneHelpers > 0) {
     findings.push({
+      rule: 'zone-test-helpers' satisfies keyof typeof RULES,
       severity: zoneless ? 'medium' : 'low',
       message: `${formatCount(zoneHelpers)} zone-based test helper calls (\`fakeAsync\`, \`tick\`, \`waitForAsync\`)`,
       detail: 'These only run with zone.js loaded in the test environment. Once zone.js leaves the test setup too, each needs rewriting with the runner\'s fake timers (`vi.useFakeTimers()` and `vi.advanceTimersByTime()` under Vitest).',
@@ -74,6 +86,7 @@ export function changeDetectionCheck(context: AnalysisContext): CheckResult {
 
   if (ngZoneFiles.length > 0) {
     findings.push({
+      rule: 'ngzone-files' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(ngZoneFiles.length, 'file')} ${verb(ngZoneFiles.length, 'injects', 'inject')} \`NgZone\``,
       detail: 'Zoneless, `NgZone` is still injectable but `run()` no longer triggers change detection and `runOutsideAngular()` no longer saves any. Code that relied on either needs a signal or an explicit `markForCheck()` instead.',

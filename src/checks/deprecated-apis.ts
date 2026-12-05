@@ -4,6 +4,16 @@ import { majorOf } from '../workspace.js';
 import type { CheckResult, FileRef, Finding, Grade } from '../types.js';
 import { formatCount, plural, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'typings-unavailable': 'The Angular type definitions could not be read, so deprecations are not checked',
+  'deprecated-usages': 'Deprecated Angular, NgRx and RxJS APIs in use',
+  'legacy-template-directives': '`*ngIf`, `*ngFor` and `[ngSwitch]` in templates',
+  'to-promise-calls': '`.toPromise()` calls',
+  'removed-in-next-major': 'Imports the next Angular major removes',
+  'deprecated-in-next-major': 'Imports the next Angular major deprecates',
+} as const satisfies Record<string, string>;
+
 /** One deprecated symbol and everywhere it is used. */
 interface Usage {
   module: string;
@@ -38,6 +48,7 @@ export function deprecatedApisCheck(context: AnalysisContext): CheckResult {
       metrics: [{ label: 'Legacy template directives', value: formatCount(legacyUses) }],
       findings: [
         {
+          rule: 'typings-unavailable' satisfies keyof typeof RULES,
           severity: 'info',
           message: 'Install the dependencies, or run without --offline so the typings of the exact versions can be downloaded',
           detail: `Deprecations are read from the \`@deprecated\` tags of the \`@angular/*\`, \`@ngrx/*\` and \`rxjs\` type definitions of the versions the project uses: installed in \`node_modules\`, else the versions the lockfile pins, downloaded once into the cache.${context.typings.missing.length > 0 ? ` Not available: ${context.typings.missing.join(', ')}.` : ''}`,
@@ -83,6 +94,7 @@ export function deprecatedApisCheck(context: AnalysisContext): CheckResult {
   const groups = groupByDeprecation(sorted).sort((left, right) => Number(isOverdue(right.info, right.module)) - Number(isOverdue(left.info, left.module)) || right.refs.length - left.refs.length);
 
   const findings: Finding[] = groups.map((group) => ({
+    rule: 'deprecated-usages' satisfies keyof typeof RULES,
     severity: isOverdue(group.info, group.module) ? 'high' : 'medium',
     message: `${group.names.map((name) => `\`${name}\``).join(', ')} from ${group.module}, used in ${plural(group.refs.length, 'file')}${testShare(group.refs)}`,
     detail: describe(group.info),
@@ -93,6 +105,7 @@ export function deprecatedApisCheck(context: AnalysisContext): CheckResult {
   const ngIf = deprecations.get('@angular/common')?.symbols.get('NgIf');
   if (ngIf && legacyUses > 0) {
     findings.push({
+      rule: 'legacy-template-directives' satisfies keyof typeof RULES,
       severity: isOverdue(ngIf) ? 'high' : 'medium',
       message: `${plural(legacyUses, 'use')} of \`*ngIf\`, \`*ngFor\` and \`[ngSwitch]\` in ${plural(legacyTemplates.length, 'template')}`,
       detail: `${describe(ngIf)} \`ng generate @angular/core:control-flow\` migrates most templates to \`@if\`, \`@for\` and \`@switch\` automatically; what it leaves behind is usually an \`ngFor\` with a custom \`trackBy\` or a template reference it cannot follow.`,
@@ -107,6 +120,7 @@ export function deprecatedApisCheck(context: AnalysisContext): CheckResult {
   const toPromiseCalls = toPromiseFiles.reduce((sum, file) => sum + file.toPromiseLines.length, 0);
   if (rxjsMajor !== undefined && rxjsMajor >= 7 && toPromiseCalls > 0) {
     findings.push({
+      rule: 'to-promise-calls' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `${plural(toPromiseCalls, '`.toPromise()` call')} in ${plural(toPromiseFiles.length, 'file')}`,
       detail: 'Deprecated in RxJS 7 and removed in RxJS 8. `firstValueFrom(source$)` or `lastValueFrom(source$)` replace it; pick by whether the code wants the first value or waits for completion.',
@@ -135,6 +149,7 @@ export function deprecatedApisCheck(context: AnalysisContext): CheckResult {
   if (next && next.removed.length > 0) {
     const refs = filesOf(next.removed);
     findings.unshift({
+      rule: 'removed-in-next-major' satisfies keyof typeof RULES,
       severity: 'high',
       message: `${plural(next.removed.length, 'imported API')} removed in ${nextLabel}, imported in ${plural(refs.length, 'file')}`,
       detail: `${listChanges(next.removed, false)} The ${next.major} type definitions no longer export ${next.removed.length === 1 ? 'it, so the import stops' : 'them, so each import stops'} compiling after \`ng update\`; replace ${next.removed.length === 1 ? 'it' : 'them'} before that step. Read from the published typings of ${next.version}.`,
@@ -145,6 +160,7 @@ export function deprecatedApisCheck(context: AnalysisContext): CheckResult {
   if (next && next.deprecated.length > 0) {
     const refs = filesOf(next.deprecated);
     findings.push({
+      rule: 'deprecated-in-next-major' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(next.deprecated.length, 'imported API')} deprecated in ${nextLabel}`,
       detail: `${listChanges(next.deprecated, true)} Not deprecated in the installed version yet, so nothing above flags them; they still work after the upgrade and go away two majors later.`,

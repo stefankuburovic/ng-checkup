@@ -3,6 +3,16 @@ import type { CheckResult, FileRef, Finding, Grade } from '../types.js';
 import { compareVersions, severityRank } from '../vulnerabilities.js';
 import { applicationFiles, formatCount, plural, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'unsafe-dom-writes': 'HTML written into the DOM past the sanitizer',
+  'dynamic-code': 'Strings run as code (`eval`, `new Function`)',
+  'sanitizer-bypasses': 'Sanitization bypassed with `bypassSecurityTrust*`',
+  'inner-html-bindings': '`[innerHTML]` bindings in templates',
+  'known-vulnerabilities': 'Known vulnerabilities in runtime dependencies',
+  'tooling-vulnerabilities': 'Known vulnerabilities in development tooling',
+} as const satisfies Record<string, string>;
+
 /**
  * The places where the code steps around Angular's built-in XSS protection.
  *
@@ -30,6 +40,7 @@ export function securityCheck(context: AnalysisContext): CheckResult {
   const findings: Finding[] = [];
   if (unsafeDom.length > 0) {
     findings.push({
+      rule: 'unsafe-dom-writes' satisfies keyof typeof RULES,
       severity: 'high',
       message: `HTML is written into the DOM past Angular's sanitizer in ${plural(unsafeDom.length, 'place')}`,
       detail:
@@ -39,6 +50,7 @@ export function securityCheck(context: AnalysisContext): CheckResult {
   }
   if (dynamicCode.length > 0) {
     findings.push({
+      rule: 'dynamic-code' satisfies keyof typeof RULES,
       severity: 'high',
       message: `Strings are run as code in ${plural(dynamicCode.length, 'place')} (\`eval\`, \`new Function\`)`,
       detail: 'Code built from strings is an injection risk, and it forces `unsafe-eval` into the Content Security Policy, which switches off the protection a strict CSP gives against every other XSS.',
@@ -47,6 +59,7 @@ export function securityCheck(context: AnalysisContext): CheckResult {
   }
   if (bypass.length > 0) {
     findings.push({
+      rule: 'sanitizer-bypasses' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `Angular's sanitization is bypassed in ${plural(bypass.length, 'place')} (\`bypassSecurityTrust*\`)`,
       detail: 'Each call tells Angular the value is safe and must not be sanitized. That holds for a constant or a value the app built itself, and is an XSS for anything a user or an API supplied. Review where each value comes from; an allow-list sanitizer such as DOMPurify is the usual fix when it is user content.',
@@ -55,6 +68,7 @@ export function securityCheck(context: AnalysisContext): CheckResult {
   }
   if (innerHtmlCount > 0) {
     findings.push({
+      rule: 'inner-html-bindings' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(innerHtmlCount, '`[innerHTML]` binding')} in ${plural(innerHtml.length, 'template')}`,
       detail: 'Angular sanitizes these, so they are safe on their own: scripts and event handlers are stripped. They become a hole only when the bound value went through `bypassSecurityTrustHtml`, which is worth checking for each one.',
@@ -70,6 +84,7 @@ export function securityCheck(context: AnalysisContext): CheckResult {
   const moderate = runtime.some((entry) => entry.vulnerabilities.some((vulnerability) => vulnerability.severity === 'moderate'));
   if (runtimeCount > 0) {
     findings.unshift({
+      rule: 'known-vulnerabilities' satisfies keyof typeof RULES,
       severity: severe > 0 ? 'high' : moderate ? 'medium' : 'low',
       message: `${plural(runtimeCount, 'known vulnerability', 'known vulnerabilities')} in ${plural(runtime.length, 'dependency', 'dependencies')}${severe > 0 ? ` (${formatCount(severe)} high or critical)` : ''}`,
       detail: `${runtime
@@ -86,6 +101,7 @@ export function securityCheck(context: AnalysisContext): CheckResult {
   }
   if (tooling.length > 0) {
     findings.push({
+      rule: 'tooling-vulnerabilities' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(tooling.reduce((sum, entry) => sum + entry.vulnerabilities.length, 0), 'known vulnerability', 'known vulnerabilities')} in development tooling`,
       detail: `${tooling.map((entry) => `\`${entry.name}\` ${entry.version}`).join(', ')}. Not shipped to users, but they run on developer machines and in CI.`,

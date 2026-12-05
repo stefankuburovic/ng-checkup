@@ -1,6 +1,13 @@
 import type { CheckResult, Finding, Grade } from '../types.js';
 import { applicationFiles, countCalls, filesImporting, formatCount, plural, verb, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'effect-decorators': 'Removed `@Effect()` decorators from NgRx',
+  'classic-ngrx-files': 'Files on classic NgRx',
+  'behaviorsubject-services': 'Services holding state in a `BehaviorSubject`',
+} as const satisfies Record<string, string>;
+
 /** The classic, action-based NgRx packages. */
 const CLASSIC_NGRX = ['@ngrx/store', '@ngrx/effects', '@ngrx/entity', '@ngrx/router-store', '@ngrx/component-store'];
 
@@ -31,6 +38,7 @@ export function stateCheck(context: AnalysisContext): CheckResult {
   const findings: Finding[] = [];
   if (removedEffectDecorators > 0) {
     findings.push({
+      rule: 'effect-decorators' satisfies keyof typeof RULES,
       severity: 'high',
       message: `${plural(removedEffectDecorators, '`@Effect()` decorator')} from NgRx`,
       detail: 'The `@Effect()` decorator was removed in NgRx 15. These have to become `createEffect()` before NgRx can be upgraded past 14.',
@@ -39,6 +47,7 @@ export function stateCheck(context: AnalysisContext): CheckResult {
   }
   if (classicFiles.length > 0) {
     findings.push({
+      rule: 'classic-ngrx-files' satisfies keyof typeof RULES,
       severity: 'low',
       message: `Classic NgRx in ${plural(classicFiles.length, 'file')}: ${plural(reducers, 'reducer')}, ${plural(effects, 'effect')}, ${plural(selectors, 'selector')}, ${plural(actions, 'action creator')}`,
       detail:
@@ -49,6 +58,7 @@ export function stateCheck(context: AnalysisContext): CheckResult {
   }
   if (subjectServices.length > 0) {
     findings.push({
+      rule: 'behaviorsubject-services' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(subjectServices.length, 'service')} ${verb(subjectServices.length, 'holds', 'hold')} state in a \`BehaviorSubject\``,
       detail: 'Each is a candidate for a `signal()`-based service: templates read it without the async pipe, `computed()` replaces `combineLatest` chains, and zoneless change detection tracks it automatically. `toObservable()` keeps existing RxJS consumers working during the move.',

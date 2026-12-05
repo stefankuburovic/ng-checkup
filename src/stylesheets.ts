@@ -1,3 +1,4 @@
+import { withIgnores, type IgnoreComment } from './suppress.js';
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { toReportPath } from './files.js';
@@ -24,6 +25,8 @@ export interface StylesheetFact {
   path: string;
   /** 1-based lines of every colour literal in a declaration that is not a token definition. */
   colorLines: number[];
+  /** `ng-checkup-ignore` comments; absent when there are none. */
+  ignores?: IgnoreComment[];
 }
 
 /** The named colours people actually write; the full CSS list would also match words such as `tan` in a class name. */
@@ -82,5 +85,6 @@ export function isTokenFile(path: string): boolean {
 /** Scans one stylesheet. A token file gives no lines. */
 export function scanStylesheetFile(root: string, absolutePath: string): StylesheetFact {
   const path = toReportPath(root, absolutePath);
-  return { path, colorLines: isTokenFile(path) ? [] : colorLinesIn(readFileSync(absolutePath, 'utf8')) };
+  const text = readFileSync(absolutePath, 'utf8');
+  return { path, colorLines: isTokenFile(path) ? [] : colorLinesIn(text), ...withIgnores(text) };
 }

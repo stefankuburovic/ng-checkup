@@ -25,11 +25,11 @@ const poorCheck: CheckResult = {
   summary: 'Karma | Jasmine',
   metrics: [{ label: 'Spec files', value: 3 }],
   findings: [
-    { severity: 'low', message: 'A low one' },
-    { severity: 'high', message: 'Uses `<img onerror>` in a message', detail: 'Detail with `code`.', files: [{ path: 'src/a.ts', line: 3 }], count: 4 },
+    { rule: 'example', severity: 'low', message: 'A low one' },
+    { rule: 'example', severity: 'high', message: 'Uses `<img onerror>` in a message', detail: 'Detail with `code`.', files: [{ path: 'src/a.ts', line: 3 }], count: 4 },
   ],
 };
-const goodCheck: CheckResult = { id: 'version', title: 'Version', grade: 'good', summary: 'Fine.', metrics: [], findings: [{ severity: 'medium', message: 'A medium one' }] };
+const goodCheck: CheckResult = { id: 'version', title: 'Version', grade: 'good', summary: 'Fine.', metrics: [], findings: [{ rule: 'example', severity: 'medium', message: 'A medium one' }] };
 const infoCheck: CheckResult = { id: 'state', title: 'State', grade: 'info', summary: 'Nothing.', metrics: [], findings: [] };
 
 describe('overallScore', () => {
@@ -107,7 +107,7 @@ describe('renderTerminal', () => {
 });
 
 describe('renderSarif', () => {
-  const sarif = () => JSON.parse(renderSarif(sampleReport([poorCheck, goodCheck, { ...goodCheck, id: 'state', findings: [{ severity: 'info', message: 'Only a hint' }] }])));
+  const sarif = () => JSON.parse(renderSarif(sampleReport([poorCheck, goodCheck, { ...goodCheck, id: 'state', findings: [{ rule: 'example', severity: 'info', message: 'Only a hint' }] }])));
 
   it('is SARIF 2.1.0 with one rule per check that has something to report', () => {
     const document = sarif();
@@ -127,16 +127,17 @@ describe('renderSarif', () => {
     ]);
     expect(results[0].locations[0].physicalLocation).toEqual({ artifactLocation: { uri: 'package.json', uriBaseId: '%SRCROOT%' } });
     expect(results[1].locations[0].physicalLocation).toEqual({ artifactLocation: { uri: 'src/a.ts', uriBaseId: '%SRCROOT%' }, region: { startLine: 3 } });
-    expect(results[1].message.text).toBe('Uses `<img onerror>` in a message\n\nDetail with `code`.\n\n3 more locations not listed; raise --max-examples to report them all.');
+    expect(results[1].message.text).toBe('Uses `<img onerror>` in a message\n\nDetail with `code`.\n\n3 more locations not listed; raise --max-examples to report them all.\n\nFinding id testing.example (https://github.com/stefankuburovic/ng-checkup/blob/main/docs/checks.md#testing.example). To silence one location, put `ng-checkup-ignore-next-line testing.example: <reason>` in a comment on the line above.');
+    expect(results[1].properties).toEqual({ findingId: 'testing.example' });
   });
 });
 
 describe('renderCodeQuality', () => {
-  const finding = (message: string, path: string, line?: number) => ({ severity: 'medium' as const, message, files: [{ path, ...(line ? { line } : {}) }], count: 1 });
+  const finding = (message: string, path: string, line?: number) => ({ rule: 'example', severity: 'medium' as const, message, files: [{ path, ...(line ? { line } : {}) }], count: 1 });
   const entries = (checks: CheckResult[]) => JSON.parse(renderCodeQuality(sampleReport(checks))) as Array<{ fingerprint: string; severity: string; location: { path: string; lines: { begin: number } }; check_name: string }>;
 
   it('maps severities, puts project-wide findings on package.json and leaves info out', () => {
-    const result = entries([poorCheck, goodCheck, { ...goodCheck, id: 'state', findings: [{ severity: 'info', message: 'Only a hint' }] }]);
+    const result = entries([poorCheck, goodCheck, { ...goodCheck, id: 'state', findings: [{ rule: 'example', severity: 'info', message: 'Only a hint' }] }]);
     expect(result.map((entry) => [entry.check_name, entry.severity, entry.location.path])).toEqual([
       ['ng-checkup/testing', 'minor', 'package.json'],
       ['ng-checkup/testing', 'critical', 'src/a.ts'],

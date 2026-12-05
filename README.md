@@ -247,6 +247,14 @@ npx ng-checkup-cli --staged --offline --fail-on regression
 
 The same narrowing to the files staged for commit, for a pre-commit hook: the commit shows what it touches, and stops only when a number gets worse than the baseline. `ng-checkup init` adds this line to `.husky/pre-commit` when the repository uses husky and has a baseline. The analysis reads the working tree, not the index, so a file staged in part is checked with its unstaged lines too; with lint-staged, put the line after `npx lint-staged`, which hides unstaged changes while it runs. `--staged` and `--since` do not go together.
 
+## Silencing one finding
+
+```ts
+// ng-checkup-ignore-next-line components.unended-subscriptions: the store completes on logout
+```
+
+Every finding has a stable id, shown next to it in the HTML and Markdown reports and in SARIF. A comment on the line above a location takes that location out of the findings; `<!-- ... -->` works in templates, `ng-checkup-ignore-file` covers a whole file. The reason after the colon is required, and a comment without one, or with an id that does not exist, silences nothing and becomes a finding of its own. Silenced locations are listed with their reasons at the end of the report and still count in the grades, the score and the baseline, so a comment never makes `--fail-on regression` pass. The ids: [docs/checks.md](docs/checks.md#finding-ids).
+
 ## History
 
 ```bash

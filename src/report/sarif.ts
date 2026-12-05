@@ -1,8 +1,5 @@
 import type { CheckResult, Finding, Report, Severity } from '../types.js';
-import { remainingCount } from './summary.js';
-
-/** Where each check is documented; SARIF viewers link a rule's help there. */
-const DOCS = 'https://github.com/stefankuburovic/ng-checkup/blob/main/docs/checks.md';
+import { CHECKS_DOCS as DOCS, remainingCount } from './summary.js';
 
 /** SARIF `level` per severity. `info` findings are hints about the run itself and are left out. */
 const LEVELS: Record<Exclude<Severity, 'info'>, 'error' | 'warning' | 'note'> = { high: 'error', medium: 'warning', low: 'note' };
@@ -13,9 +10,11 @@ const LEVELS: Record<Exclude<Severity, 'info'>, 'error' | 'warning' | 'note'> = 
  * `github/codeql-action/upload-sarif`, findings appear as annotations on the
  * lines of a pull request and in the repository's Security tab.
  *
- * One rule per check, not per finding: a finding's message carries counts and
- * names that change from run to run, and a rule id that changed with them
- * would make GitHub close every alert and open a new one on each push.
+ * One rule per check, not per finding. Before 2.6 findings had no stable id,
+ * and a rule id is part of what GitHub matches an alert by: moving to one rule
+ * per finding id would close every alert once and open it again, dismissals
+ * lost. The finding id (`components.track-by-index`) goes into each result's
+ * `properties.findingId` and its message instead, with how to silence it.
  *
  * One result per example location, because a viewer shows one annotation per
  * result. Only the examples are in the report (`--max-examples`, default 5),
@@ -70,13 +69,15 @@ function rule(check: CheckResult): Record<string, unknown> {
 function results(check: CheckResult, finding: Finding & { severity: Exclude<Severity, 'info'> }): Array<Record<string, unknown>> {
   const files = finding.files && finding.files.length > 0 ? finding.files : [{ path: 'package.json' }];
   const more = remainingCount(finding);
-  const text = [finding.message, finding.detail, more > 0 ? `${more} more location${more === 1 ? '' : 's'} not listed; raise --max-examples to report them all.` : undefined]
+  const id = `${check.id}.${finding.rule}`;
+  const text = [finding.message, finding.detail, more > 0 ? `${more} more location${more === 1 ? '' : 's'} not listed; raise --max-examples to report them all.` : undefined, `Finding id ${id} (${DOCS}#${id}). To silence one location, put \`ng-checkup-ignore-next-line ${id}: <reason>\` in a comment on the line above.`]
     .filter(Boolean)
     .join('\n\n');
   return files.map((file) => ({
     ruleId: check.id,
     level: LEVELS[finding.severity],
     message: { text },
+    properties: { findingId: id },
     locations: [
       {
         physicalLocation: {

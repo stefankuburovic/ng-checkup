@@ -75,7 +75,7 @@ describe('the client report', () => {
     security.metrics.push({ label: 'Known vulnerabilities', value: '7', hint: 'in 20 direct dependencies checked' });
     const deprecated = report.checks.find((check) => check.id === 'deprecated-apis')!;
     deprecated.metrics.push({ label: 'Angular 16', value: '2 removed, 1 deprecated', hint: 'imports, compared with 16.2.12' });
-    report.checks.find((check) => check.id === 'architecture')!.findings.push({ severity: 'medium', message: 'Hotspots: large files changed most often', detail: 'app.component.ts (1 200 lines, 40 commits), over the last year of history.', files: [{ path: 'src/app/app.component.ts' }], count: 1 });
+    report.checks.find((check) => check.id === 'architecture')!.findings.push({ rule: 'example', severity: 'medium', message: 'Hotspots: large files changed most often', detail: 'app.component.ts (1 200 lines, 40 commits), over the last year of history.', files: [{ path: 'src/app/app.component.ts' }], count: 1 });
     const html = renderHtml(report);
     expect(html).toContain('How the code got here');
     expect(html).toContain('Over the last 12 months, the score went from 40 to 52.');

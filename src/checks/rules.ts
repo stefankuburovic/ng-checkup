@@ -25,6 +25,8 @@ export function customRulesCheck(context: AnalysisContext): CheckResult | undefi
       ? `Forbidden ${rule.forbidImport.length === 1 ? 'import' : 'imports'}: ${rule.forbidImport.map((name) => `\`${name}\``).join(', ')}.`
       : `Lines matching \`${rule.pattern}\`.`;
     findings.push({
+      // The id is the one the team configured for the rule; there is no fixed registry.
+      rule: rule.id,
       severity: rule.severity,
       message: `${plural(violations.length, 'place')} ${violations.length === 1 ? 'breaks' : 'break'} rule \`${rule.id}\``,
       detail: `${rule.message ? `${sentence(rule.message)} ` : ''}${what} A rule from the config: \`ng-checkup baseline\` records the count, and \`--fail-on regression\` fails only when it goes up.`,

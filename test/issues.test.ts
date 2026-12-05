@@ -52,9 +52,9 @@ describe('the backlog as CSV', () => {
     const rows = parseCsv(
       renderIssuesCsv(
         report([
-          { severity: 'low', message: '2 `*ngFor` loops without `trackBy`', detail: 'Why it matters, "quoted".\nSecond line, with a comma.', files: [{ path: 'a.html', line: 3 }, { path: 'b.html' }], count: 2 },
-          { severity: 'info', message: 'About the run' },
-          { severity: 'high', message: 'First up' },
+          { rule: 'example', severity: 'low', message: '2 `*ngFor` loops without `trackBy`', detail: 'Why it matters, "quoted".\nSecond line, with a comma.', files: [{ path: 'a.html', line: 3 }, { path: 'b.html' }], count: 2 },
+          { rule: 'example', severity: 'info', message: 'About the run' },
+          { rule: 'example', severity: 'high', message: 'First up' },
         ]),
       ),
     );
@@ -70,17 +70,17 @@ describe('the backlog as CSV', () => {
   });
 
   it('keeps a spreadsheet from running a cell as a formula', () => {
-    const rows = parseCsv(renderIssuesCsv(report([{ severity: 'low', message: '=HYPERLINK("http://evil","x")', detail: '@SUM(1)', files: [{ path: '+cmd.ts' }] }])));
+    const rows = parseCsv(renderIssuesCsv(report([{ rule: 'example', severity: 'low', message: '=HYPERLINK("http://evil","x")', detail: '@SUM(1)', files: [{ path: '+cmd.ts' }] }])));
     expect(rows[1]![0]).toBe(`'=HYPERLINK("http://evil","x")`);
     expect(rows[1]![3]!.startsWith(`'@SUM(1)`)).toBe(true);
     expect(rows[1]![5]).toBe(`'+cmd.ts`);
-    for (const start of ['-', '\t']) expect(parseCsv(renderIssuesCsv(report([{ severity: 'low', message: `${start}x` }])))[1]![0]).toBe(`'${start}x`);
+    for (const start of ['-', '\t']) expect(parseCsv(renderIssuesCsv(report([{ rule: 'example', severity: 'low', message: `${start}x` }])))[1]![0]).toBe(`'${start}x`);
   });
 
   it('lists every file, and says what is left out only past the limit of a cell', () => {
-    const all = parseCsv(renderIssuesCsv(report([{ severity: 'low', message: 'Many', files: manyFiles(500), count: 500 }])))[1]!;
+    const all = parseCsv(renderIssuesCsv(report([{ rule: 'example', severity: 'low', message: 'Many', files: manyFiles(500), count: 500 }])))[1]!;
     expect(all[5]!.split('\n')).toHaveLength(500);
-    const huge = parseCsv(renderIssuesCsv(report([{ severity: 'low', message: 'Huge', files: manyFiles(5000), count: 5000 }])))[1]!;
+    const huge = parseCsv(renderIssuesCsv(report([{ rule: 'example', severity: 'low', message: 'Huge', files: manyFiles(5000), count: 5000 }])))[1]!;
     expect(huge[5]!.length).toBeLessThanOrEqual(32_767);
     expect(huge[3]!.length).toBeLessThanOrEqual(32_767);
     expect(huge[5]).toMatch(/\.\.\. and \d+ more; the \.issues\.md and \.json reports list them all$/);
@@ -89,20 +89,20 @@ describe('the backlog as CSV', () => {
   });
 
   it('gives a finding the same fingerprint whatever its count', () => {
-    const fingerprint = (message: string): string => parseCsv(renderIssuesCsv(report([{ severity: 'low', message }])))[1]![6]!;
+    const fingerprint = (message: string): string => parseCsv(renderIssuesCsv(report([{ rule: 'example', severity: 'low', message }])))[1]![6]!;
     expect(fingerprint('1 component uses eager change detection')).toBe(fingerprint('12 components use eager change detection'));
     expect(fingerprint('22 manual calls, 22 not tied')).toBe(fingerprint('16 manual calls'));
     expect(fingerprint('Something')).not.toBe(fingerprint('Something else'));
   });
 
   it('is only the header without findings', () => {
-    expect(parseCsv(renderIssuesCsv(report([{ severity: 'info', message: 'About the run' }])))).toHaveLength(1);
+    expect(parseCsv(renderIssuesCsv(report([{ rule: 'example', severity: 'info', message: 'About the run' }])))).toHaveLength(1);
   });
 });
 
 describe('the backlog as Markdown', () => {
   it('is a checklist with the fingerprint out of sight, and folds a long list without cutting it', () => {
-    const markdown = renderIssuesMarkdown(report([{ severity: 'low', message: 'Short `x`', detail: 'Why.', files: manyFiles(2) }, { severity: 'medium', message: 'Long', files: manyFiles(40), count: 40 }, { severity: 'info', message: 'About the run' }]));
+    const markdown = renderIssuesMarkdown(report([{ rule: 'example', severity: 'low', message: 'Short `x`', detail: 'Why.', files: manyFiles(2) }, { rule: 'example', severity: 'medium', message: 'Long', files: manyFiles(40), count: 40 }, { rule: 'example', severity: 'info', message: 'About the run' }]));
     expect(markdown).toContain('2 items, most urgent first.');
     expect(markdown).toMatch(/- \[ \] \*\*medium\*\* Long \(Components & templates\) <!-- ng-checkup:[0-9a-f]{16} -->/);
     expect(markdown).toContain('<details><summary>40 files</summary>');
@@ -119,7 +119,7 @@ describe('the backlog as Markdown', () => {
 
 describe('capExamples', () => {
   it('cuts the files, keeps the count and leaves its argument alone', () => {
-    const full = report([{ severity: 'low', message: 'Many', files: manyFiles(9), count: 9 }]);
+    const full = report([{ rule: 'example', severity: 'low', message: 'Many', files: manyFiles(9), count: 9 }]);
     const capped = capExamples(full, 5).checks[0]!.findings[0]!;
     expect(capped.files).toHaveLength(5);
     expect(capped.count).toBe(9);

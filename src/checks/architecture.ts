@@ -2,6 +2,20 @@ import type { CheckResult, Finding, Grade } from '../types.js';
 import { applicationFiles, formatCount, percent, plural, type AnalysisContext } from './context.js';
 import { COMPLEXITY_THRESHOLD } from '../code-shape.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'eager-routes': 'Routes that load eagerly instead of through `loadComponent` or `loadChildren`',
+  'large-files': 'Files over 500 lines',
+  'complex-functions': 'Functions with a high cognitive complexity',
+  'hotspots': 'Large files that change often',
+  'unused-files': 'Files nothing imports',
+  'unused-declarables': 'Components and pipes no template uses',
+  'unused-attribute-selectors': 'Directives and attribute-selector components no template matches',
+  'unused-bindings': 'Inputs and outputs no template binds',
+  'class-guards': 'Class-based guards and interceptors',
+  'constructor-injection': 'Classes that inject through the constructor instead of `inject()`',
+} as const satisfies Record<string, string>;
+
 /** Lines of code from which a file is listed as large. */
 const LARGE_FILE = 500;
 /** Lines of code from which a file counts against the grade. */
@@ -62,6 +76,7 @@ export function architectureCheck(context: AnalysisContext): CheckResult {
   const findings: Finding[] = [];
   if (eager.length > 0 && eager.length >= lazy.length && routes >= 5) {
     findings.push({
+      rule: 'eager-routes' satisfies keyof typeof RULES,
       severity: lazy.length === 0 ? 'high' : 'medium',
       message: lazy.length === 0 ? `All ${plural(routes, 'route')} load eagerly` : `${plural(eager.length, 'route')} of ${formatCount(routes)} load eagerly`,
       detail: 'A route with `component:` puts its whole screen in the initial bundle, downloaded before the first page shows. `loadComponent: () => import(...)` (or `loadChildren` for a group) loads it when the user navigates there; the route config is the only change.',
@@ -71,6 +86,7 @@ export function architectureCheck(context: AnalysisContext): CheckResult {
   }
   if (large.length > 0) {
     findings.push({
+      rule: 'large-files' satisfies keyof typeof RULES,
       severity: veryLarge.length > 0 ? 'medium' : 'low',
       message: `${plural(large.length, 'file')} over ${formatCount(LARGE_FILE)} lines${veryLarge.length > 0 ? `, ${formatCount(veryLarge.length)} over ${formatCount(VERY_LARGE_FILE)}` : ''}`,
       detail: `The largest: ${large
@@ -93,6 +109,7 @@ export function architectureCheck(context: AnalysisContext): CheckResult {
   const complex = files.flatMap((file) => (file.complexFunctions ?? []).map((entry) => ({ path: file.path, ...entry }))).sort((left, right) => right.complexity - left.complexity || left.path.localeCompare(right.path));
   if (complex.length > 0) {
     findings.push({
+      rule: 'complex-functions' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(complex.length, 'function')} with a cognitive complexity above ${COMPLEXITY_THRESHOLD}`,
       detail: `Most complex: ${complex
@@ -105,6 +122,7 @@ export function architectureCheck(context: AnalysisContext): CheckResult {
   }
   if (hotspots.length > 0) {
     findings.push({
+      rule: 'hotspots' satisfies keyof typeof RULES,
       severity: hotspots.some(({ file }) => file.linesOfCode >= LARGE_FILE) ? 'medium' : 'low',
       message: `Hotspots: ${hotspots.length > 5 ? 'the ' : ''}large files changed most often${hotspots.length > 5 ? ` (top 5 of ${formatCount(hotspots.length)})` : ''}`,
       detail: `${hotspots
@@ -118,6 +136,7 @@ export function architectureCheck(context: AnalysisContext): CheckResult {
   const unimported = context.unimportedFiles;
   if (unimported && unimported.length > 0) {
     findings.push({
+      rule: 'unused-files' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(unimported.length, 'file')} nothing imports`,
       detail:
@@ -133,6 +152,7 @@ export function architectureCheck(context: AnalysisContext): CheckResult {
   const unusedPipes = byTag.filter((entry) => entry.kind === 'pipe');
   if (byTag.length > 0) {
     findings.push({
+      rule: 'unused-declarables' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${listOf([unusedComponents.length > 0 ? plural(unusedComponents.length, 'component') : undefined, unusedPipes.length > 0 ? plural(unusedPipes.length, 'pipe') : undefined])} no template uses`,
       detail:
@@ -145,6 +165,7 @@ export function architectureCheck(context: AnalysisContext): CheckResult {
     const directives = byAttribute.filter((entry) => entry.kind === 'directive').length;
     const components = byAttribute.length - directives;
     findings.push({
+      rule: 'unused-attribute-selectors' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${listOf([directives > 0 ? plural(directives, 'directive') : undefined, components > 0 ? plural(components, 'attribute-selector component') : undefined])} no template matches`,
       detail:
@@ -158,6 +179,7 @@ export function architectureCheck(context: AnalysisContext): CheckResult {
   const unusedOutputs = bindings?.filter((entry) => entry.kind === 'output') ?? [];
   if (bindings && bindings.length > 0) {
     findings.push({
+      rule: 'unused-bindings' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${listOf([unusedInputs.length > 0 ? plural(unusedInputs.length, 'input') : undefined, unusedOutputs.length > 0 ? plural(unusedOutputs.length, 'output') : undefined])} no template binds`,
       detail: `${bindings
@@ -170,6 +192,7 @@ export function architectureCheck(context: AnalysisContext): CheckResult {
   }
   if (classGuards.length > 0) {
     findings.push({
+      rule: 'class-guards' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(classGuards.length, 'class-based guard or interceptor', 'class-based guards and interceptors')}`,
       detail: `${[...new Set(classGuards.map((entry) => entry.kind))].join(', ')}. Functional guards (\`CanActivateFn\`, \`ResolveFn\`) and interceptors (\`HttpInterceptorFn\` with \`withInterceptors\`) are the current style: a function with \`inject()\` inside, no class, no provider. Class interceptors also need \`withInterceptorsFromDi()\` to keep working with \`provideHttpClient\`.`,
@@ -179,6 +202,7 @@ export function architectureCheck(context: AnalysisContext): CheckResult {
   }
   if (constructorInjections.length > 0) {
     findings.push({
+      rule: 'constructor-injection' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(constructorInjections.length, 'class injects', 'classes inject')} through the constructor`,
       detail: `\`inject()\` is the current default (${plural(injectCalls, 'call')} already in the code). It works in field initialisers and functions, and it is what signal-based code expects. \`ng generate @angular/core:inject\` migrates constructors automatically.`,

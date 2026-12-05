@@ -52,6 +52,15 @@ export interface Measure {
 
 /** One thing a check wants a reader to act on, or at least to know. */
 export interface Finding {
+  /**
+   * Stable id of this kind of finding within its check, kebab-case
+   * (`track-by-index`); `checkId.rule` is the full id that suppression
+   * comments, SARIF and docs/checks.md use. It names the kind, never one
+   * occurrence: the same rule on every repository and every run, whatever
+   * the message's numbers. When the finding counts a measure, it is that
+   * measure's id. Each check module lists its rules in an exported `RULES`.
+   */
+  rule: string;
   severity: Severity;
   /** One line, readable without the detail. Backticks mark code, as in Markdown; nothing else is markup. */
   message: string;
@@ -105,6 +114,12 @@ export interface Report {
   checks: CheckResult[];
   /** Set by a `--since` run: what the findings were narrowed to. */
   since?: import('./since.js').SinceInfo;
+  /**
+   * Finding locations taken out by `ng-checkup-ignore` comments, with their
+   * reasons. Absent when none were. Grades, score and measures still count
+   * them, so the baseline sees them as before.
+   */
+  suppressed?: import('./suppress.js').SuppressedFinding[];
   durationMs: number;
   /**
    * The comparison with the committed baseline, when the run had one. Set by

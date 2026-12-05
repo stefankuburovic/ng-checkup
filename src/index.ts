@@ -42,12 +42,14 @@ import { scanSourceFile, scanTemplateFile, type SourceFileFacts, type TemplateFa
 import { readI18n } from './i18n.js';
 import { judgeTranslations, type TranslationFacts, type TranslationLibrary } from './translations.js';
 import { changedFilesSince, changedFilesStaged, narrowToChanged, SinceError } from './since.js';
+import { applySuppressions, capExamples, ignoreProblemFinding, type IgnoreComment } from './suppress.js';
+import { isKnownRule } from './checks/rule-ids.js';
 import { scanStylesheetFile } from './stylesheets.js';
 
 /** The example cap of a `--since` run before narrowing: high enough that no finding in a real repository is cut. */
 export const UNCAPPED_EXAMPLES = 1_000_000;
 import { overallScore } from './report/summary.js';
-import type { CheckupOptions, ProjectSummary, Report } from './types.js';
+import type { CheckResult, CheckupOptions, ProjectSummary, Report } from './types.js';
 import { applicationEntries, asRecord, majorOf, owningProject, readJson, resolveWorkspace, restrictToProject, type ProjectInfo, type WorkspaceInfo } from './workspace.js';
 
 export type * from './types.js';
@@ -184,7 +186,11 @@ export async function runCheckup(root: string, options: CheckupOptions = {}): Pr
   // Read the changed files first, so a bad ref fails before a minute of analysis. Examples are uncapped for the run and capped again after narrowing, or a changed file past the fifth example would be lost.
   if (options.since && options.staged) throw new SinceError('--since and --staged both narrow the findings; use one of them.');
   const changed = options.staged ? changedFilesStaged(absoluteRoot) : options.since ? changedFilesSince(absoluteRoot, options.since) : undefined;
-  const context = await buildContext(absoluteRoot, changed ? { ...options, maxExamples: UNCAPPED_EXAMPLES } : options);
+  const built = await buildContext(absoluteRoot, changed ? { ...options, maxExamples: UNCAPPED_EXAMPLES } : options);
+  // Ignore comments take single locations out of a finding, so with any in the code the examples are collected uncapped too and capped once the silenced ones are gone.
+  const ignores = ignoreCommentsOf(built);
+  const maxExamples = options.maxExamples ?? 5;
+  const context = ignores.size > 0 ? { ...built, maxExamples: UNCAPPED_EXAMPLES } : built;
   // AngularJS comes first when there is any: it blocks everything else. A Primo VE customization
   // package is AngularJS too, but it does not move to Angular through ngUpgrade; it is rebuilt in
   // the NDE custom module, so it gets its own area and plan instead of the general AngularJS ones.
@@ -198,7 +204,9 @@ export async function runCheckup(root: string, options: CheckupOptions = {}): Pr
   const javascript = context.angularJs.files.filter((file) => file.language === 'js' && !file.isSpec);
   const plan = options.plan ? buildPlan(context.workspace, allChecks, context.latestAngular.major, undefined, context.compatibility, context.nextMajor) : undefined;
   const kept = allChecks.filter((check) => keep(check.id));
-  const checks = changed ? narrowToChanged(kept, changed.files, options.maxExamples ?? 5) : kept;
+  const silenced = ignores.size > 0 ? suppress(kept, ignores, context.customRules?.rules.map((rule) => rule.id) ?? [], maxExamples) : undefined;
+  const afterIgnores = silenced?.checks ?? kept;
+  const checks = changed ? narrowToChanged(afterIgnores, changed.files, maxExamples) : silenced ? capExamples(afterIgnores, maxExamples) : afterIgnores;
   const migration = !options.plan
     ? undefined
     : primo.present
@@ -225,12 +233,30 @@ export async function runCheckup(root: string, options: CheckupOptions = {}): Pr
     },
     checks,
     ...(changed && options.staged ? { since: { ref: 'the index', base: changed.base, changedFiles: changed.files.size, staged: true as const } } : changed && options.since ? { since: { ref: options.since, base: changed.base, changedFiles: changed.files.size } } : {}),
+    ...(silenced && silenced.suppressed.length > 0 ? { suppressed: silenced.suppressed } : {}),
     durationMs: Date.now() - started,
     ...(plan ? { plan } : {}),
     ...(migration ? { migration } : {}),
     ...(projects.length >= 2 ? { projects } : {}),
     ...(largestBundle ? { bundle: { initialBytes: largestBundle.initialBytes, project: largestBundle.project } } : {}),
   };
+}
+
+/** Every `ng-checkup-ignore` comment by report path: TypeScript files (inline templates included), external templates, stylesheets. */
+function ignoreCommentsOf(context: AnalysisContext): Map<string, IgnoreComment[]> {
+  const found = new Map<string, IgnoreComment[]>();
+  for (const file of [...context.sources, ...context.templates.filter((template) => !template.inline), ...context.stylesheets]) {
+    if (file.ignores) found.set(file.path, [...(found.get(file.path) ?? []), ...file.ignores]);
+  }
+  return found;
+}
+
+/** Applies the ignore comments, and lists the ones that silence nothing as a finding of the tooling area. */
+function suppress(checks: CheckResult[], ignores: Map<string, IgnoreComment[]>, customRuleIds: string[], maxExamples: number): ReturnType<typeof applySuppressions> {
+  const result = applySuppressions(checks, ignores, (id) => isKnownRule(id, customRuleIds));
+  const problem = ignoreProblemFinding(result.problems, maxExamples);
+  if (!problem) return result;
+  return { ...result, checks: result.checks.map((check) => (check.id === 'version' ? { ...check, findings: [...check.findings, problem] } : check)) };
 }
 
 /**

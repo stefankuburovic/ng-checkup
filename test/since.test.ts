@@ -91,14 +91,14 @@ describe('--since', () => {
         summary: '',
         metrics: [],
         findings: [
-          { severity: 'high', message: 'repository-wide' },
-          { severity: 'low', message: 'elsewhere', files: [{ path: 'a.ts' }], count: 1 },
-          { severity: 'low', message: 'here', files: [{ path: 'b.ts', line: 1 }, { path: 'c.ts' }, { path: 'd.ts' }], count: 9 },
+          { rule: 'example', severity: 'high', message: 'repository-wide' },
+          { rule: 'example', severity: 'low', message: 'elsewhere', files: [{ path: 'a.ts' }], count: 1 },
+          { rule: 'example', severity: 'low', message: 'here', files: [{ path: 'b.ts', line: 1 }, { path: 'c.ts' }, { path: 'd.ts' }], count: 9 },
         ],
       },
     ];
     const [narrowed] = narrowToChanged(checks, new Set(['b.ts', 'c.ts', 'd.ts']), 2);
-    expect(narrowed?.findings).toEqual([{ severity: 'low', message: 'here', files: [{ path: 'b.ts', line: 1 }, { path: 'c.ts' }], count: 3 }]);
+    expect(narrowed?.findings).toEqual([{ rule: 'example', severity: 'low', message: 'here', files: [{ path: 'b.ts', line: 1 }, { path: 'c.ts' }], count: 3 }]);
     expect(checks[0]?.findings).toHaveLength(3);
   });
 });

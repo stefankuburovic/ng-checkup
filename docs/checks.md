@@ -24,6 +24,7 @@ The score is the average of the graded areas: good counts 100, fair 60, poor 20.
 - [Circular dependencies](#circular-deps)
 - [Bundle size](#bundle)
 - [Custom rules](#rules) (only with rules in the config, never graded)
+- [Finding ids](#finding-ids), and how to silence one location
 
 In a monorepo every project also gets its own grade on the code checks (everything except the version and third-party checks, which the projects share); see [Monorepos](../README.md#monorepos).
 
@@ -430,6 +431,238 @@ By default a rule reads application code: no specs, e2e or mock files, and no ge
 **Limits:** a pattern that takes longer than two seconds on one file stops the run and names the rule and the file; that is a pattern that backtracks without end, such as `(a+)+b`. An invalid rule stops the run before anything is read, as an unknown config key does.
 
 **Grading:** none. Always `info`, so it changes no score.
+
+---
+
+## Finding ids <a id="finding-ids"></a>
+
+Every kind of finding has a stable id, `<check>.<rule>`: the HTML and Markdown reports show it next to the finding, SARIF results carry it in `properties.findingId`, and it never changes once released. It is what an ignore comment names, when a team has looked at a location and decided it stays:
+
+```ts
+// ng-checkup-ignore-next-line components.unended-subscriptions: the store completes on logout
+this.store.items$.subscribe((items) => this.items = items);
+```
+
+```html
+<!-- ng-checkup-ignore-next-line components.track-by-index: the list never changes order -->
+@for (step of steps; track $index) { ... }
+```
+
+`ng-checkup-ignore-next-line` silences the line below; `ng-checkup-ignore-file` silences the id anywhere in the file, which is the only way for a finding about a file as a whole (an unused file, a large one). Several ids go in one comment, separated by commas. The reason after the colon is required. A comment without one, or with an id this table does not have, silences nothing and is itself listed under [Angular version & tooling](#version) as `version.ignore-comments`.
+
+A silenced location leaves the findings and is listed with its reason at the end of the report. It still counts in the grades, the score and the baseline: a comment records a judgment, it does not make `--fail-on regression` pass. The ids of [custom rules](#rules) are `rules.<id>`, with the id from the config.
+
+### [Primo NDE migration](#primo-nde)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="primo-nde.nde-no-carry-over"></a>`primo-nde.nde-no-carry-over` | Primo VE customizations do not carry over to NDE |
+| <a id="primo-nde.primo-hooks"></a>`primo-nde.primo-hooks` | Primo hooks to rebuild |
+| <a id="primo-nde.parentctrl-reads"></a>`primo-nde.parentctrl-reads` | `parentCtrl` reads to find again in NDE |
+| <a id="primo-nde.primo-integrations"></a>`primo-nde.primo-integrations` | Third-party integrations to rebuild or replace |
+| <a id="primo-nde.central-package"></a>`primo-nde.central-package` | A central package shared by the views of a network |
+| <a id="primo-nde.static-home-pages"></a>`primo-nde.static-home-pages` | Static home pages to move to the custom module |
+
+### [AngularJS migration](#angularjs)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="angularjs.end-of-life-angularjs"></a>`angularjs.end-of-life-angularjs` | AngularJS is end of life |
+| <a id="angularjs.outdated-angularjs-version"></a>`angularjs.outdated-angularjs-version` | AngularJS older than 1.8 |
+| <a id="angularjs.angularjs-controllers"></a>`angularjs.angularjs-controllers` | Controllers registered with `.controller()` or bound with `ng-controller` |
+| <a id="angularjs.unsupported-directive-features"></a>`angularjs.unsupported-directive-features` | Directives using `compile`, `replace` or `terminal`, which `UpgradeComponent` rejects |
+| <a id="angularjs.scope-files"></a>`angularjs.scope-files` | Files using `$scope` |
+| <a id="angularjs.scope-events"></a>`angularjs.scope-events` | Scope events (`$broadcast`, `$emit`, `$on`) used as a message bus |
+| <a id="angularjs.runtime-compile"></a>`angularjs.runtime-compile` | Runtime `$compile` calls |
+| <a id="angularjs.watchers"></a>`angularjs.watchers` | `$watch` calls |
+| <a id="angularjs.ng-include"></a>`angularjs.ng-include` | Templates pulling others in with `ng-include` |
+| <a id="angularjs.angularjs-packages"></a>`angularjs.angularjs-packages` | AngularJS packages to replace |
+| <a id="angularjs.upgrade-adapter"></a>`angularjs.upgrade-adapter` | Hybrid app on the deprecated `UpgradeAdapter` |
+| <a id="angularjs.bower"></a>`angularjs.bower` | Dependencies installed with Bower |
+| <a id="angularjs.plain-javascript"></a>`angularjs.plain-javascript` | AngularJS code that is plain JavaScript |
+| <a id="angularjs.hybrid-progress"></a>`angularjs.hybrid-progress` | How far a hybrid app has moved to Angular |
+| <a id="angularjs.leftover-packages"></a>`angularjs.leftover-packages` | AngularJS packages left without AngularJS code |
+
+### [Angular version & tooling](#version)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="version.majors-behind"></a>`version.majors-behind` | Angular is one or more majors behind the latest |
+| <a id="version.mismatched-angular-packages"></a>`version.mismatched-angular-packages` | `@angular/*` packages on another major than `@angular/core` |
+| <a id="version.webpack-builders"></a>`version.webpack-builders` | Projects still built with the webpack builder |
+| <a id="version.end-of-life-packages"></a>`version.end-of-life-packages` | Packages that are end of life |
+| <a id="version.production-optimization"></a>`version.production-optimization` | Production build without `optimization` |
+| <a id="version.production-aot"></a>`version.production-aot` | Production build without ahead-of-time compilation |
+| <a id="version.production-build-optimizer"></a>`version.production-build-optimizer` | Production build with the build optimizer off |
+| <a id="version.production-source-maps"></a>`version.production-source-maps` | Production build that publishes its source maps |
+| <a id="version.production-budgets"></a>`version.production-budgets` | Production build without `budgets` |
+| <a id="version.production-output-hashing"></a>`version.production-output-hashing` | Production build without hashed file names |
+| <a id="version.duplicate-packages"></a>`version.duplicate-packages` | Packages installed in more than one major |
+| <a id="version.tslint-leftovers"></a>`version.tslint-leftovers` | `tslint.json` files left over without TSLint |
+| <a id="version.angular-eslint-off-major"></a>`version.angular-eslint-off-major` | angular-eslint on another major than Angular |
+| <a id="version.eslint-missing-template-accessibility"></a>`version.eslint-missing-template-accessibility` | ESLint without the angular-eslint template accessibility rules |
+| <a id="version.ignore-comments"></a>`version.ignore-comments` | `ng-checkup-ignore` comments without a reason or with an unknown id |
+
+### [Deprecated APIs](#deprecated-apis)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="deprecated-apis.typings-unavailable"></a>`deprecated-apis.typings-unavailable` | The Angular type definitions could not be read, so deprecations are not checked |
+| <a id="deprecated-apis.deprecated-usages"></a>`deprecated-apis.deprecated-usages` | Deprecated Angular, NgRx and RxJS APIs in use |
+| <a id="deprecated-apis.legacy-template-directives"></a>`deprecated-apis.legacy-template-directives` | `*ngIf`, `*ngFor` and `[ngSwitch]` in templates |
+| <a id="deprecated-apis.to-promise-calls"></a>`deprecated-apis.to-promise-calls` | `.toPromise()` calls |
+| <a id="deprecated-apis.removed-in-next-major"></a>`deprecated-apis.removed-in-next-major` | Imports the next Angular major removes |
+| <a id="deprecated-apis.deprecated-in-next-major"></a>`deprecated-apis.deprecated-in-next-major` | Imports the next Angular major deprecates |
+
+### [Third-party compatibility](#dependencies)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="dependencies.dependencies-not-installed"></a>`dependencies.dependencies-not-installed` | Dependencies are not installed, so the packages that depend on Angular cannot be read |
+| <a id="dependencies.peer-mismatches"></a>`dependencies.peer-mismatches` | Packages that do not accept the installed Angular |
+| <a id="dependencies.blocking-packages"></a>`dependencies.blocking-packages` | Packages that block the step to a newer Angular |
+| <a id="dependencies.deprecated-packages"></a>`dependencies.deprecated-packages` | Packages deprecated on npm |
+| <a id="dependencies.releases-not-looked-up"></a>`dependencies.releases-not-looked-up` | Releases supporting newer Angular versions were not looked up |
+| <a id="dependencies.unused-dependencies"></a>`dependencies.unused-dependencies` | Runtime dependencies nothing uses |
+
+### [Change detection & zoneless readiness](#change-detection)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="change-detection.zone-js-change-detection"></a>`change-detection.zone-js-change-detection` | Change detection still runs on zone.js |
+| <a id="change-detection.zoneless-unavailable"></a>`change-detection.zoneless-unavailable` | Zoneless change detection needs a newer Angular |
+| <a id="change-detection.eager-components"></a>`change-detection.eager-components` | Components with eager change detection instead of OnPush |
+| <a id="change-detection.zone-test-helpers"></a>`change-detection.zone-test-helpers` | Zone-based test helper calls (`fakeAsync`, `tick`, `waitForAsync`) |
+| <a id="change-detection.ngzone-files"></a>`change-detection.ngzone-files` | Files injecting `NgZone` |
+
+### [Components & templates](#components)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="components.module-components"></a>`components.module-components` | Components still declared in NgModules |
+| <a id="components.decorator-inputs-outputs"></a>`components.decorator-inputs-outputs` | `@Input()` and `@Output()` decorators instead of signal inputs and outputs |
+| <a id="components.legacy-control-flow"></a>`components.legacy-control-flow` | `*ngIf`, `*ngFor` and `[ngSwitch]` instead of built-in control flow |
+| <a id="components.manual-subscriptions"></a>`components.manual-subscriptions` | Manual `.subscribe()` calls in components and directives |
+| <a id="components.unended-subscriptions"></a>`components.unended-subscriptions` | `.subscribe()` calls in components and directives that nothing ever ends |
+| <a id="components.hardcoded-colors"></a>`components.hardcoded-colors` | Colour literals outside the design tokens |
+| <a id="components.untracked-ngfor"></a>`components.untracked-ngfor` | `*ngFor` loops without `trackBy` |
+| <a id="components.track-by-index"></a>`components.track-by-index` | `@for` loops tracked by `$index` |
+| <a id="components.template-method-calls"></a>`components.template-method-calls` | Method calls in template bindings |
+| <a id="components.template-getter-calls"></a>`components.template-getter-calls` | Expensive getters read in template bindings |
+| <a id="components.impure-pipes"></a>`components.impure-pipes` | Impure pipes in use |
+| <a id="components.unoptimized-images"></a>`components.unoptimized-images` | `<img>` tags without `NgOptimizedImage` |
+| <a id="components.nested-subscriptions"></a>`components.nested-subscriptions` | A `.subscribe()` with another `.subscribe()` inside |
+| <a id="components.animations-package"></a>`components.animations-package` | Files using the deprecated `@angular/animations` package |
+
+### [State management](#state)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="state.effect-decorators"></a>`state.effect-decorators` | Removed `@Effect()` decorators from NgRx |
+| <a id="state.classic-ngrx-files"></a>`state.classic-ngrx-files` | Files on classic NgRx |
+| <a id="state.behaviorsubject-services"></a>`state.behaviorsubject-services` | Services holding state in a `BehaviorSubject` |
+
+### [Architecture](#architecture)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="architecture.eager-routes"></a>`architecture.eager-routes` | Routes that load eagerly instead of through `loadComponent` or `loadChildren` |
+| <a id="architecture.large-files"></a>`architecture.large-files` | Files over 500 lines |
+| <a id="architecture.complex-functions"></a>`architecture.complex-functions` | Functions with a high cognitive complexity |
+| <a id="architecture.hotspots"></a>`architecture.hotspots` | Large files that change often |
+| <a id="architecture.unused-files"></a>`architecture.unused-files` | Files nothing imports |
+| <a id="architecture.unused-declarables"></a>`architecture.unused-declarables` | Components and pipes no template uses |
+| <a id="architecture.unused-attribute-selectors"></a>`architecture.unused-attribute-selectors` | Directives and attribute-selector components no template matches |
+| <a id="architecture.unused-bindings"></a>`architecture.unused-bindings` | Inputs and outputs no template binds |
+| <a id="architecture.class-guards"></a>`architecture.class-guards` | Class-based guards and interceptors |
+| <a id="architecture.constructor-injection"></a>`architecture.constructor-injection` | Classes that inject through the constructor instead of `inject()` |
+
+### [Testing](#testing)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="testing.karma-runner"></a>`testing.karma-runner` | Unit tests run on the deprecated Karma |
+| <a id="testing.no-unit-tests"></a>`testing.no-unit-tests` | No unit tests at all |
+| <a id="testing.untested-files"></a>`testing.untested-files` | Components and services without a spec |
+| <a id="testing.protractor-e2e"></a>`testing.protractor-e2e` | End-to-end tests on the end-of-life Protractor |
+| <a id="testing.no-e2e-setup"></a>`testing.no-e2e-setup` | No end-to-end test setup |
+| <a id="testing.tests-without-assertions"></a>`testing.tests-without-assertions` | Tests that assert nothing |
+| <a id="testing.unawaited-subscribe-assertions"></a>`testing.unawaited-subscribe-assertions` | Assertions in a `.subscribe()` the test does not wait for |
+| <a id="testing.schema-suppressed-specs"></a>`testing.schema-suppressed-specs` | Specs that silence template errors with `NO_ERRORS_SCHEMA` or `CUSTOM_ELEMENTS_SCHEMA` |
+| <a id="testing.jasmine-only-apis"></a>`testing.jasmine-only-apis` | Spec lines using Jasmine-only APIs, which a move from Karma rewrites |
+
+### [Type safety](#type-safety)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="type-safety.strict-null-checks-off"></a>`type-safety.strict-null-checks-off` | `strictNullChecks` is off |
+| <a id="type-safety.strict-templates-off"></a>`type-safety.strict-templates-off` | `strictTemplates` is off |
+| <a id="type-safety.no-implicit-any-off"></a>`type-safety.no-implicit-any-off` | `noImplicitAny` is off |
+| <a id="type-safety.explicit-any"></a>`type-safety.explicit-any` | Explicit `any` in application code |
+| <a id="type-safety.suppressed-any"></a>`type-safety.suppressed-any` | Explicit `any` kept on purpose under an eslint-disable |
+| <a id="type-safety.non-null-assertions"></a>`type-safety.non-null-assertions` | Non-null assertions (`x!`) |
+| <a id="type-safety.ts-suppressions"></a>`type-safety.ts-suppressions` | `@ts-ignore` and `@ts-expect-error` comments |
+| <a id="type-safety.template-any-casts"></a>`type-safety.template-any-casts` | `$any()` casts in templates |
+| <a id="type-safety.untyped-form-files"></a>`type-safety.untyped-form-files` | Files importing `UntypedForm*` classes |
+
+### [Security](#security)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="security.unsafe-dom-writes"></a>`security.unsafe-dom-writes` | HTML written into the DOM past the sanitizer |
+| <a id="security.dynamic-code"></a>`security.dynamic-code` | Strings run as code (`eval`, `new Function`) |
+| <a id="security.sanitizer-bypasses"></a>`security.sanitizer-bypasses` | Sanitization bypassed with `bypassSecurityTrust*` |
+| <a id="security.inner-html-bindings"></a>`security.inner-html-bindings` | `[innerHTML]` bindings in templates |
+| <a id="security.known-vulnerabilities"></a>`security.known-vulnerabilities` | Known vulnerabilities in runtime dependencies |
+| <a id="security.tooling-vulnerabilities"></a>`security.tooling-vulnerabilities` | Known vulnerabilities in development tooling |
+
+### [Translations](#translations)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="translations.missing-keys"></a>`translations.missing-keys` | Translation keys that resolve to no string in some language |
+| <a id="translations.unknown-namespace"></a>`translations.unknown-namespace` | Translation keys under a namespace no bundle has |
+| <a id="translations.i18n-missing"></a>`translations.i18n-missing` | Messages without a translation in a locale |
+| <a id="translations.i18n-not-done"></a>`translations.i18n-not-done` | Translations marked as not done |
+| <a id="translations.i18n-obsolete"></a>`translations.i18n-obsolete` | Translations of messages no longer in the source file |
+| <a id="translations.i18n-no-source-file"></a>`translations.i18n-no-source-file` | No i18n source file to compare the locales with |
+| <a id="translations.i18n-unreadable-files"></a>`translations.i18n-unreadable-files` | i18n files that could not be read |
+
+### [Accessibility](#accessibility)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="accessibility.unlabelled-controls"></a>`accessibility.unlabelled-controls` | Form controls without a label |
+| <a id="accessibility.unnamed-buttons"></a>`accessibility.unnamed-buttons` | Buttons without a name |
+| <a id="accessibility.click-without-keyboard"></a>`accessibility.click-without-keyboard` | Click handlers on non-interactive elements without a key handler |
+| <a id="accessibility.images-without-alt"></a>`accessibility.images-without-alt` | Images without `alt` |
+| <a id="accessibility.positive-tabindex"></a>`accessibility.positive-tabindex` | `tabindex` above 0 |
+
+### [SSR & hydration](#ssr)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="ssr.missing-hydration"></a>`ssr.missing-hydration` | Server rendering without `provideClientHydration()` |
+| <a id="ssr.browser-globals"></a>`ssr.browser-globals` | Browser globals in code that runs on the server |
+| <a id="ssr.dom-mutations"></a>`ssr.dom-mutations` | Native DOM changes in code that runs during rendering |
+| <a id="ssr.skip-hydration"></a>`ssr.skip-hydration` | Components opting out of hydration with `ngSkipHydration` |
+
+### [Circular dependencies](#circular-deps)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="circular-deps.files-in-cycles"></a>`circular-deps.files-in-cycles` | Files that import each other in a loop |
+| <a id="circular-deps.further-cycles"></a>`circular-deps.further-cycles` | Further import cycles beyond the ones listed |
+
+### [Bundle size](#bundle)
+
+| Finding id | What it reports |
+| --- | --- |
+| <a id="bundle.heavy-packages"></a>`bundle.heavy-packages` | Heavy packages loaded at startup |
+| <a id="bundle.no-build-stats"></a>`bundle.no-build-stats` | No build stats file to read the bundle size from |
+| <a id="bundle.initial-bundle-over-budget"></a>`bundle.initial-bundle-over-budget` | Initial bundle over its budget |
+| <a id="bundle.initial-bundle-parts"></a>`bundle.initial-bundle-parts` | Largest parts of the initial bundle |
+| <a id="bundle.no-lazy-loading"></a>`bundle.no-lazy-loading` | Nothing is loaded lazily |
 
 ---
 

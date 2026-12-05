@@ -3,6 +3,25 @@ import { viewRootOf } from '../primo.js';
 import type { CheckResult, FileRef, Finding, Grade } from '../types.js';
 import { applicationFiles, countCalls, filesImporting, formatCount, percent, plural, verb, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'end-of-life-angularjs': 'AngularJS is end of life',
+  'outdated-angularjs-version': 'AngularJS older than 1.8',
+  'angularjs-controllers': 'Controllers registered with `.controller()` or bound with `ng-controller`',
+  'unsupported-directive-features': 'Directives using `compile`, `replace` or `terminal`, which `UpgradeComponent` rejects',
+  'scope-files': 'Files using `$scope`',
+  'scope-events': 'Scope events (`$broadcast`, `$emit`, `$on`) used as a message bus',
+  'runtime-compile': 'Runtime `$compile` calls',
+  'watchers': '`$watch` calls',
+  'ng-include': 'Templates pulling others in with `ng-include`',
+  'angularjs-packages': 'AngularJS packages to replace',
+  'upgrade-adapter': 'Hybrid app on the deprecated `UpgradeAdapter`',
+  'bower': 'Dependencies installed with Bower',
+  'plain-javascript': 'AngularJS code that is plain JavaScript',
+  'hybrid-progress': 'How far a hybrid app has moved to Angular',
+  'leftover-packages': 'AngularJS packages left without AngularJS code',
+} as const satisfies Record<string, string>;
+
 /**
  * AngularJS packages with what replaces each in Angular. Every one of them is
  * a dependency the migration has to retire, and the replacement decides how
@@ -189,6 +208,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
 
   if (s.hasCode || 'angular' in context.workspace.dependencies) {
     findings.push({
+      rule: 'end-of-life-angularjs' satisfies keyof typeof RULES,
       severity: 'high',
       message: `${versionLabel} is end of life since January 2022`,
       detail:
@@ -199,6 +219,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
   const minor = s.version ? /^\D*1\.(\d+)/.exec(s.version)?.[1] : undefined;
   if (minor !== undefined && Number(minor) < 8) {
     findings.push({
+      rule: 'outdated-angularjs-version' satisfies keyof typeof RULES,
       severity: Number(minor) < 5 ? 'medium' : 'low',
       message: `Move to AngularJS 1.8 before anything else (now ${s.version})`,
       detail:
@@ -211,6 +232,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
   if (s.controllers > 0) {
     const list = s.registrations.filter((registration) => registration.kind === 'controller');
     findings.push({
+      rule: 'angularjs-controllers' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `${plural(s.controllers, 'controller')} registered with \`.controller()\`${s.templateControllers > 0 ? `, ${formatCount(s.templateControllers)} bound with \`ng-controller\`` : ''}`,
       detail:
@@ -222,6 +244,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
 
   if (s.legacyDirectives.length > 0) {
     findings.push({
+      rule: 'unsupported-directive-features' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `${plural(s.legacyDirectives.length, 'directive')} ${verb(s.legacyDirectives.length, 'uses', 'use')} \`compile\`, \`replace\` or \`terminal\``,
       detail: '`UpgradeComponent` refuses these features (it throws "unsupported feature"), so these directives cannot be wrapped for use in Angular; they are rewritten, or reshaped as components first. `replace: true` has been deprecated since AngularJS 1.3.',
@@ -232,6 +255,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
 
   if (s.scopeFiles.length > 0) {
     findings.push({
+      rule: 'scope-files' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `\`$scope\` in ${plural(s.scopeFiles.length, 'file')}`,
       detail:
@@ -244,6 +268,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
   if (s.scopeEvents > 0) {
     const withEvents = s.files.filter((file) => file.scopeEventLines.length > 0);
     findings.push({
+      rule: 'scope-events' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `${plural(s.scopeEvents, 'scope event')} (\`$broadcast\`, \`$emit\`, \`$rootScope.$on\`) used as a message bus`,
       detail:
@@ -256,6 +281,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
   if (s.compiles > 0) {
     const withCompile = s.files.filter((file) => file.compileLines.length > 0);
     findings.push({
+      rule: 'runtime-compile' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `${plural(s.compiles, 'runtime `$compile` call')}`,
       detail: 'Templates compiled at runtime have no direct Angular equivalent, since Angular compiles ahead of time and needs its components known at build time. These usually become dynamic components (`ViewContainerRef.createComponent`), or a redesign.',
@@ -267,6 +293,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
   if (s.watchers > 0) {
     const withWatchers = s.files.filter((file) => file.watcherLines.length > 0);
     findings.push({
+      rule: 'watchers' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(s.watchers, '`$watch` call')}`,
       detail: 'Each becomes a `computed` signal, an `effect`, or an input that reacts to change. A deep watch (`$watch(…, true)`) usually points at shared mutable state, which is worth untangling before the move rather than during it.',
@@ -278,6 +305,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
   if (s.includes > 0) {
     const withIncludes = s.templates.filter((template) => template.includes > 0);
     findings.push({
+      rule: 'ng-include' satisfies keyof typeof RULES,
       severity: 'low',
       message: `\`ng-include\` in ${plural(withIncludes.length, 'template')}`,
       detail: 'A template pulled in at runtime shares the scope of its parent, so its real inputs are whatever it happens to read. Each becomes a component with explicit inputs.',
@@ -288,6 +316,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
 
   if (s.packages.length > 0) {
     findings.push({
+      rule: 'angularjs-packages' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `${plural(s.packages.length, 'AngularJS package')} to replace`,
       detail: s.packages.map((entry) => `\`${entry.name}\`: ${entry.replacement}`).join('; ') + '.',
@@ -296,6 +325,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
 
   if (s.hybrid === 'UpgradeAdapter') {
     findings.push({
+      rule: 'upgrade-adapter' satisfies keyof typeof RULES,
       severity: 'medium',
       message: 'The hybrid app runs on `UpgradeAdapter`',
       detail: '`UpgradeAdapter` from `@angular/upgrade` is deprecated since Angular 5 and works only with the JIT compiler. `UpgradeModule` (or `downgradeModule`) from `@angular/upgrade/static` replaces it and runs ahead of time.',
@@ -305,6 +335,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
 
   if (s.bower) {
     findings.push({
+      rule: 'bower' satisfies keyof typeof RULES,
       severity: 'low',
       message: 'Dependencies are installed with Bower',
       detail: 'Bower is deprecated since 2017. Angular is installed from npm and built with the Angular CLI, so moving the dependencies to npm and a bundler is part of the preparation.',
@@ -314,6 +345,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
 
   if (s.hasCode && s.javascriptFiles > 0 && s.javascriptFiles === s.files.length) {
     findings.push({
+      rule: 'plain-javascript' satisfies keyof typeof RULES,
       severity: 'low',
       message: `The AngularJS code is plain JavaScript (${plural(s.javascriptFiles, 'file')})`,
       detail: 'Angular is written in TypeScript. Bringing TypeScript into the AngularJS code first (renaming files, `@types/angular`) makes every later step type-checked, and the services can then move to Angular almost unchanged.',
@@ -322,6 +354,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
 
   if (s.hybrid) {
     findings.push({
+      rule: 'hybrid-progress' satisfies keyof typeof RULES,
       severity: 'info',
       message: `Hybrid app on \`${s.hybrid}\`: ${migrated}% of components on Angular`,
       detail: `${plural(s.angularComponents, 'Angular component')} and ${plural(s.uiUnits, 'AngularJS component, directive and controller', 'AngularJS components, directives and controllers')}. Across the border: ${formatCount(s.downgradedComponents)} downgraded and ${formatCount(s.upgradedComponents)} upgraded components, ${formatCount(s.downgradedServices)} downgraded and ${formatCount(s.upgradedServices)} upgraded services.`,
@@ -330,6 +363,7 @@ export function angularJsCheck(context: AnalysisContext): CheckResult {
 
   if (!s.hasCode) {
     findings.push({
+      rule: 'leftover-packages' satisfies keyof typeof RULES,
       severity: 'low',
       message: 'AngularJS packages are installed but no AngularJS code was found',
       detail: `Unless AngularJS code lives outside this repository, the packages are leftovers of a finished migration: ${['angular', '@angular/upgrade', ...s.packages.map((entry) => entry.name)].filter((name) => name in context.workspace.dependencies).map((name) => `\`${name}\``).join(', ')}.`,

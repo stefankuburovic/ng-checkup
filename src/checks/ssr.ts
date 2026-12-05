@@ -4,6 +4,14 @@ import type { CheckResult, FileRef, Finding } from '../types.js';
 import { owningProject } from '../workspace.js';
 import { applicationFiles, countCalls, plural, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'missing-hydration': 'Server rendering without `provideClientHydration()`',
+  'browser-globals': 'Browser globals in code that runs on the server',
+  'dom-mutations': 'Native DOM changes in code that runs during rendering',
+  'skip-hydration': 'Components opting out of hydration with `ngSkipHydration`',
+} as const satisfies Record<string, string>;
+
 const SERVER_RENDERING = ['@angular/platform-server#provideServerRendering', '@angular/ssr#provideServerRendering'];
 const HYDRATION = '@angular/platform-browser#provideClientHydration';
 
@@ -60,6 +68,7 @@ export function ssrCheck(context: AnalysisContext): CheckResult {
   const missingHydration = hasEntry && (major === undefined || major >= 16) && countCalls(application, HYDRATION) === 0 ? 1 : 0;
   if (missingHydration) {
     findings.push({
+      rule: 'missing-hydration' satisfies keyof typeof RULES,
       severity: 'medium',
       message: 'Server-rendered, but `provideClientHydration()` is missing',
       detail: 'Without hydration the browser throws the server-rendered DOM away and builds it again, so the page flickers and the work on the server is wasted. Add `provideClientHydration()` to the providers of the browser application. Available since Angular 16.',
@@ -71,6 +80,7 @@ export function ssrCheck(context: AnalysisContext): CheckResult {
   if (globals > 0) {
     const names = [...new Set(withGlobals.flatMap((file) => file.ssr.browserGlobals.map((entry) => entry.name)))].sort();
     findings.push({
+      rule: 'browser-globals' satisfies keyof typeof RULES,
       severity: 'medium',
       message: `${plural(globals, 'browser global')} in code that runs on the server (${names.map((name) => `\`${name}\``).join(', ')})`,
       detail: 'In a module\'s top level, a field or constructor, a lifecycle hook, or a method those call. On the server these names do not exist, so the render stops with a ReferenceError. Inject `DOCUMENT`, move the code into `afterNextRender()`, or guard it with `isPlatformBrowser()`. A guard, a `try`, a callback and a method nothing there calls are left out, and so are routes that render on the client only, which this check cannot see.',
@@ -83,6 +93,7 @@ export function ssrCheck(context: AnalysisContext): CheckResult {
   const mutations = withMutations.reduce((sum, file) => sum + file.ssr.domMutations.length, 0);
   if (mutations > 0) {
     findings.push({
+      rule: 'dom-mutations' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(mutations, 'native DOM change')} in code that runs during rendering`,
       detail: 'Assigning `innerHTML` or `outerHTML`, or `appendChild` and similar on a `nativeElement`. Hydration expects the DOM the server sent, so a change made behind its back ends in a mismatch error. Use a binding, or move the change into `afterNextRender()`.',
@@ -97,6 +108,7 @@ export function ssrCheck(context: AnalysisContext): CheckResult {
   ];
   if (skipped.length > 0) {
     findings.push({
+      rule: 'skip-hydration' satisfies keyof typeof RULES,
       severity: 'low',
       message: `${plural(skipped.length, 'use')} of \`ngSkipHydration\``,
       detail: 'That component and its children are rendered again from scratch in the browser. It is the documented way out for a component that cannot hydrate yet, so each one is a small debt to pay back, not a defect.',

@@ -46,8 +46,8 @@ describe('diffReports', () => {
   });
 
   it('matches a finding across a change of numbers and plurals, and lists what is really new or gone', () => {
-    const before = report([{ findings: [{ severity: 'low', message: '1 component uses eager change detection' }, { severity: 'medium', message: 'Gone soon' }, { severity: 'info', message: 'About the run' }] }]);
-    const after = report([{ findings: [{ severity: 'low', message: '12 components use eager change detection' }, { severity: 'low', message: 'Later' }, { severity: 'high', message: 'First up', files: [{ path: 'a.ts', line: 1 }], count: 1 }, { severity: 'info', message: 'Other run note' }] }], later);
+    const before = report([{ findings: [{ rule: 'example', severity: 'low', message: '1 component uses eager change detection' }, { rule: 'example', severity: 'medium', message: 'Gone soon' }, { rule: 'example', severity: 'info', message: 'About the run' }] }]);
+    const after = report([{ findings: [{ rule: 'example', severity: 'low', message: '12 components use eager change detection' }, { rule: 'example', severity: 'low', message: 'Later' }, { rule: 'example', severity: 'high', message: 'First up', files: [{ path: 'a.ts', line: 1 }], count: 1 }, { rule: 'example', severity: 'info', message: 'Other run note' }] }], later);
     const diff = diffReports(before, after);
     expect(diff.newFindings.map((finding) => finding.message)).toEqual(['First up', 'Later']);
     expect(diff.newFindings[0]!.files).toEqual([{ path: 'a.ts', line: 1 }]);
@@ -56,8 +56,8 @@ describe('diffReports', () => {
 
   it('keeps a finding whose count clause comes and goes, and shows a measure two areas share once', () => {
     const shared = (value: number): CheckResult['measures'] => [{ id: 'uses', label: 'Uses', value }];
-    const before = report([{ id: 'a', findings: [{ severity: 'low', message: '22 manual calls in components, 22 not tied to the lifetime' }], measures: shared(5) }, { id: 'b', measures: shared(5) }]);
-    const after = report([{ id: 'a', findings: [{ severity: 'low', message: '16 manual calls in components' }], measures: shared(2) }, { id: 'b', measures: shared(2) }], later);
+    const before = report([{ id: 'a', findings: [{ rule: 'example', severity: 'low', message: '22 manual calls in components, 22 not tied to the lifetime' }], measures: shared(5) }, { id: 'b', measures: shared(5) }]);
+    const after = report([{ id: 'a', findings: [{ rule: 'example', severity: 'low', message: '16 manual calls in components' }], measures: shared(2) }, { id: 'b', measures: shared(2) }], later);
     const diff = diffReports(before, after);
     expect(diff.newFindings).toEqual([]);
     expect(diff.resolvedFindings).toEqual([]);
@@ -70,7 +70,7 @@ describe('diffReports', () => {
     const after = report(
       [
         { id: 'components', measures: [{ id: 'old', label: 'Old', value: 2 }, { id: 'added', label: 'Added', value: 40 }] },
-        { id: 'translations', title: 'Translations', grade: 'info', findings: [{ severity: 'medium', message: 'A missing key' }], measures: [{ id: 'missing', label: 'Missing keys', value: 5 }] },
+        { id: 'translations', title: 'Translations', grade: 'info', findings: [{ rule: 'example', severity: 'medium', message: 'A missing key' }], measures: [{ id: 'missing', label: 'Missing keys', value: 5 }] },
       ],
       later,
     );
@@ -88,8 +88,8 @@ describe('diffReports', () => {
 
   it('does not compare findings a --since report narrowed, and still compares the measures', () => {
     const since = { ref: 'origin/main', base: 'abc', changedFiles: 1 };
-    const before = report([{ findings: [{ severity: 'low', message: 'Only before' }], measures: [{ id: 'a', label: 'A', value: 3 }] }]);
-    const after = report([{ findings: [{ severity: 'low', message: 'Only after' }], measures: [{ id: 'a', label: 'A', value: 1 }] }], { ...later, since });
+    const before = report([{ findings: [{ rule: 'example', severity: 'low', message: 'Only before' }], measures: [{ id: 'a', label: 'A', value: 3 }] }]);
+    const after = report([{ findings: [{ rule: 'example', severity: 'low', message: 'Only after' }], measures: [{ id: 'a', label: 'A', value: 1 }] }], { ...later, since });
     const diff = diffReports(before, after);
     expect(diff.findingsCompared).toBe(false);
     expect(diff.newFindings).toEqual([]);
@@ -107,8 +107,8 @@ describe('diffReports', () => {
   });
 
   it('renders every format, escaped, with the note first', () => {
-    const before = report([{ grade: 'poor', measures: [{ id: 'a', label: '<A>', value: 3 }], findings: [{ severity: 'low', message: 'Fixed `x`' }] }], { tool: { name: 'ng-checkup', version: '2.0.0' } });
-    const after = report([{ grade: 'good', measures: [{ id: 'a', label: '<A>', value: 1 }], findings: [{ severity: 'medium', message: 'New `<y>`' }] }], later);
+    const before = report([{ grade: 'poor', measures: [{ id: 'a', label: '<A>', value: 3 }], findings: [{ rule: 'example', severity: 'low', message: 'Fixed `x`' }] }], { tool: { name: 'ng-checkup', version: '2.0.0' } });
+    const after = report([{ grade: 'good', measures: [{ id: 'a', label: '<A>', value: 1 }], findings: [{ rule: 'example', severity: 'medium', message: 'New `<y>`' }] }], later);
     const diff = diffReports(before, after);
     const terminal = renderDiffTerminal(diff, { color: false });
     expect(terminal).toContain('Score 20 -> 100 (+80)');

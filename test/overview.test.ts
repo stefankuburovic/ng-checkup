@@ -157,18 +157,18 @@ describe('the HTML overview', () => {
   it('links finding files to the editor at their line, breaking a long path after every slash', () => {
     const long = 'libs/feature-identity-verification/src/lib/components/document capture/document-capture-camera-preview-overlay.component.ts';
     const files = Array.from({ length: 5 }, (_, index) => ({ path: index === 0 ? long : `src/f${index}.ts`, line: 172 }));
-    const deep = renderHtml(report({ checks: checks(['poor'], { version: { findings: [{ severity: 'high', message: 'Lots', files, count: 300 }] } }) }));
+    const deep = renderHtml(report({ checks: checks(['poor'], { version: { findings: [{ rule: 'example', severity: 'high', message: 'Lots', files, count: 300 }] } }) }));
     expect(deep).toContain(`href="vscode://file/Users/dev/app/libs/feature-identity-verification/src/lib/components/document%20capture/document-capture-camera-preview-overlay.component.ts:172"`);
     expect(deep).toContain('components/<wbr>document capture/<wbr></span><span class="ov-path-file">document-capture-camera-preview-overlay.component.ts:172</span>');
     expect(deep).toContain('and 295 more');
-    expect(renderHtml(report({ checks: checks(['poor'], { version: { findings: [{ severity: 'high', message: 'x', files: [{ path: 'a.ts' }] }] } }) }), { editor: 'none' })).not.toContain('href="vscode:');
+    expect(renderHtml(report({ checks: checks(['poor'], { version: { findings: [{ rule: 'example', severity: 'high', message: 'x', files: [{ path: 'a.ts' }] }] } }) }), { editor: 'none' })).not.toContain('href="vscode:');
     expect(hasNestedLinks(deep)).toBe(false);
   });
 });
 
 describe('files past the examples', () => {
   const many = (n: number) => Array.from({ length: n }, (_, index) => ({ path: `src/f${index}.ts`, line: index + 1 }));
-  const withFiles = (files: { path: string; line: number }[], count: number) => report({ checks: checks(['poor'], { version: { findings: [{ severity: 'high', message: 'Lots', files, count }] } }) });
+  const withFiles = (files: { path: string; line: number }[], count: number) => report({ checks: checks(['poor'], { version: { findings: [{ rule: 'example', severity: 'high', message: 'Lots', files, count }] } }) });
 
   it('fold behind "and N more", which opens the next batch of 50, and so on', () => {
     const html = renderHtml(withFiles(many(120), 120), { examples: 5 });

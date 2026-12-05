@@ -1,6 +1,12 @@
 import type { CheckResult, Finding, Grade } from '../types.js';
 import { applicationFiles, formatCount, plural, type AnalysisContext } from './context.js';
 
+/** Stable ids of this check's findings (`<checkId>.<rule>`), for suppression comments, SARIF and docs/checks.md. Never rename one: a rename breaks every comment that names it. */
+export const RULES = {
+  'files-in-cycles': 'Files that import each other in a loop',
+  'further-cycles': 'Further import cycles beyond the ones listed',
+} as const satisfies Record<string, string>;
+
 /** How many tangles get a finding of their own; the rest are summarised in one line. */
 const LISTED_TANGLES = 5;
 
@@ -25,6 +31,7 @@ export function circularDepsCheck(context: AnalysisContext): CheckResult {
   const largest = tangles[0]?.files.length ?? 0;
 
   const findings: Finding[] = tangles.slice(0, LISTED_TANGLES).map((tangle) => ({
+    rule: 'files-in-cycles' satisfies keyof typeof RULES,
     severity: tangle.files.length >= 10 ? 'high' : 'medium',
     message: `${plural(tangle.files.length, 'file')} import each other in a loop`,
     detail: `For example: ${tangle.example.map((path) => `\`${path}\``).join(' → ')}. The group dissolves once every loop in it loses one import; most often the culprit is a barrel (\`index.ts\`) import that drags in a sibling, fixed by importing the file directly.`,
@@ -33,7 +40,7 @@ export function circularDepsCheck(context: AnalysisContext): CheckResult {
   }));
   if (tangles.length > LISTED_TANGLES) {
     const rest = tangles.slice(LISTED_TANGLES);
-    findings.push({ severity: 'medium', message: `${plural(rest.length, 'more tangle')} with ${plural(rest.reduce((sum, tangle) => sum + tangle.files.length, 0), 'file')}`, detail: 'Smaller than the ones above; the same fix applies.' });
+    findings.push({ rule: 'further-cycles' satisfies keyof typeof RULES, severity: 'medium', message: `${plural(rest.length, 'more tangle')} with ${plural(rest.reduce((sum, tangle) => sum + tangle.files.length, 0), 'file')}`, detail: 'Smaller than the ones above; the same fix applies.' });
   }
 
   const grade: Grade = tangles.length === 0 ? 'good' : tangles.length <= 3 && filesInTangles <= 10 ? 'fair' : 'poor';
