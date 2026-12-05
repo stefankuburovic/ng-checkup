@@ -124,5 +124,6 @@ export function sinceSentence(report: Pick<Report, 'since'>): string | undefined
   const since = report.since;
   if (!since) return undefined;
   const files = since.changedFiles === 1 ? 'the file' : `the ${since.changedFiles.toLocaleString('en-US').replace(/,/g, ' ')} files`;
+  if (since.staged) return since.changedFiles === 0 ? 'No file is staged for commit, so no finding is listed; grades, score and measures are the whole repository\'s.' : `Findings limited to ${files} staged for commit; grades, score and measures are the whole repository's.`;
   return `Findings limited to ${files} changed since ${since.ref} (${since.base}); grades, score and measures are the whole repository's.`;
 }

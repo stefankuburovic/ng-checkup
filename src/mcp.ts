@@ -53,6 +53,7 @@ const TOOLS = [
         only: { type: 'array', items: { type: 'string', enum: [...CHECK_IDS] }, description: 'Keep only these areas.' },
         project: { type: 'string', description: 'One project of a multi-project workspace, by its name in angular.json or project.json.' },
         since: { type: 'string', description: 'A git ref (origin/main): keep only findings in files changed since its merge base with HEAD, as a pull request would.' },
+        staged: { type: 'boolean', description: 'Keep only findings in files staged for commit. Not together with since.' },
         online: { type: 'boolean', description: 'Ask the npm registry for the latest Angular and osv.dev for vulnerabilities. Default false: offline is faster and needs no network.' },
       },
     },
@@ -110,6 +111,7 @@ export function serveMcp(input: Readable, output: Writable, log: (line: string) 
         ...(Array.isArray(args['only']) ? { only: args['only'].map(String) } : {}),
         ...(typeof args['project'] === 'string' ? { project: args['project'] } : {}),
         ...(typeof args['since'] === 'string' ? { since: args['since'] } : {}),
+        ...(args['staged'] === true ? { staged: true } : {}),
       });
       return renderMarkdown(report);
     }

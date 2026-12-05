@@ -47,6 +47,41 @@ describe('--since', () => {
     }
   });
 
+  it('--staged keeps only the findings in files staged for commit', async () => {
+    const root = writeTemp({
+      'package.json': JSON.stringify({ name: 'app', dependencies: { '@angular/core': '^20.0.0' } }),
+      'src/a.component.ts': leaking('A'),
+      'src/b.component.ts': leaking('B'),
+    });
+    try {
+      git(root, 'init', '-q', '-b', 'main');
+      git(root, 'add', '.');
+      git(root, 'commit', '-q', '-m', 'base');
+      // b is staged, c is untracked and d is changed but not staged: only b goes into the commit.
+      writeFileSync(join(root, 'src/b.component.ts'), leaking('B') + '// touched\n');
+      writeFileSync(join(root, 'src/c.component.ts'), leaking('C'));
+      git(root, 'add', 'src/b.component.ts');
+      writeFileSync(join(root, 'src/a.component.ts'), leaking('A') + '// not staged\n');
+
+      const full = await runCheckup(root, { offline: true });
+      const staged = await runCheckup(root, { offline: true, staged: true });
+      const findingOf = (checks: CheckResult[]) => checks.find((check) => check.id === 'components')?.findings.find((finding) => finding.message.includes('nothing ever ends'));
+
+      expect(findingOf(staged.checks)?.files?.map((file) => file.path)).toEqual(['src/b.component.ts']);
+      expect(staged.since).toMatchObject({ staged: true, changedFiles: 1 });
+      expect(staged.checks.map((check) => check.measures)).toEqual(full.checks.map((check) => check.measures));
+
+      git(root, 'reset', '-q');
+      const nothing = await runCheckup(root, { offline: true, staged: true });
+      expect(findingOf(nothing.checks)).toBeUndefined();
+      expect(nothing.since).toMatchObject({ staged: true, changedFiles: 0 });
+
+      await expect(runCheckup(root, { offline: true, staged: true, since: 'main' })).rejects.toBeInstanceOf(SinceError);
+    } finally {
+      removeTemp(root);
+    }
+  });
+
   it('drops a finding with no files left and caps the examples again', () => {
     const checks: CheckResult[] = [
       {

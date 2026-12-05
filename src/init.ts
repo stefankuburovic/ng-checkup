@@ -77,7 +77,10 @@ const CI_REPORTS = ['checkup.md', 'checkup.html'];
  * 2. `ng-checkup.config.json` with the local report and an empty `ignore` list,
  * 3. the generated reports in `.gitignore`, when there is one,
  * 4. a CI step: a GitHub Actions workflow, or a GitLab CI file to `include`,
- * 5. a baseline of today's numbers, when the caller supplies one.
+ * 5. a baseline of today's numbers, when the caller supplies one,
+ * 6. a husky pre-commit line, when `.husky/` exists and there is a baseline:
+ *    `--staged --fail-on regression` lists what the commit touches and stops
+ *    it only when a number gets worse.
  *
  * With a baseline the CI step runs `--fail-on regression`: it fails only
  * when a number gets worse, so a ten-year-old codebase can adopt it on day
@@ -199,6 +202,17 @@ export function planInit(files: InitFileSystem, options: InitOptions): InitPlan 
     notes.push('No .github/, .gitlab-ci.yml, azure-pipelines.yml or bitbucket-pipelines.yml found, so no CI step was added. Run with --ci github, gitlab, azure or bitbucket to add one.');
   }
 
+  // 6. The pre-commit hook, only where husky already runs hooks: installing a hook manager is the user's call.
+  if (files.exists('.husky')) {
+    const path = '.husky/pre-commit';
+    const line = preCommitLine(packageManager);
+    const existing = files.read(path);
+    if (failOn !== 'regression') notes.push(`No baseline, so no pre-commit hook was added. With one, add this line to ${path}:\n    ${line}`);
+    else if (existing === undefined) changes.push({ path, action: 'create', content: `${line}\n`, summary: 'Before each commit: the findings in the staged files, and a stop when a number gets worse' });
+    else if (!existing.includes('ng-checkup')) changes.push({ path, action: 'update', content: `${existing.replace(/\n*$/, '\n')}${line}\n`, summary: 'Adds the checkup after your existing pre-commit commands' });
+    else notes.push(`Kept the existing ${path}.`);
+  }
+
   const nextSteps: string[] = [];
   if (packageChanged && addDependency) nextSteps.push(installCommand(packageManager, false));
   nextSteps.push(runScriptCommand(packageManager));
@@ -239,6 +253,14 @@ function binCommand(manager: PackageManager): string {
   if (manager === 'pnpm') return 'pnpm exec ng-checkup';
   if (manager === 'yarn') return 'yarn ng-checkup';
   return 'npx ng-checkup-cli';
+}
+
+/**
+ * The pre-commit command. The analysis reads the working tree, so run it
+ * after lint-staged, which hides unstaged changes only while it runs.
+ */
+export function preCommitLine(manager: PackageManager): string {
+  return `${binCommand(manager)} --staged --offline --fail-on regression`;
 }
 
 /** What the CI step fails on: a worse number against the baseline, or a poor area without one. */

@@ -111,6 +111,9 @@ Options:
       --since <ref>      Keep only the findings in files changed since the merge
                          base of <ref> and HEAD (origin/main); grades, score
                          and baseline stay the whole repository's
+      --staged           Keep only the findings in files staged for commit, for a
+                         pre-commit hook; grades, score and baseline stay the
+                         whole repository's
       --attribute-selectors
                          Also list directives, and components with an attribute
                          selector ([appTooltip], button[mat-button]), that no
@@ -222,6 +225,8 @@ export interface CliArguments {
   project?: string;
   /** `--since <ref>`: narrow the findings to the files changed since the merge base with `ref`. */
   since?: string;
+  /** `--staged`: narrow the findings to the files staged for commit. */
+  staged?: boolean;
   /** `--only` and `--skip`, comma-separated check ids; undefined when not given, so the config can supply them. */
   only?: string[];
   skip?: string[];
@@ -308,6 +313,7 @@ export function parseCliArguments(argv: string[], environment: NodeJS.ProcessEnv
       watch: { type: 'boolean', short: 'w' },
       project: { type: 'string', short: 'p' },
       since: { type: 'string' },
+      staged: { type: 'boolean' },
       only: { type: 'string' },
       skip: { type: 'string' },
       client: { type: 'string' },
@@ -376,6 +382,7 @@ export function parseCliArguments(argv: string[], environment: NodeJS.ProcessEnv
     attributeSelectors: values['attribute-selectors'] ?? false,
     project: values.project,
     ...(values.since !== undefined ? { since: values.since } : {}),
+    ...(values.staged ? { staged: true } : {}),
     ...(values.only !== undefined ? { only: idList(values.only) } : {}),
     ...(values.skip !== undefined ? { skip: idList(values.skip) } : {}),
     ...(values.client !== undefined ? { client: { name: values.client.trim(), ...(preparedBy ? { preparedBy } : {}), ...(values.notes !== undefined ? { notes: resolve(values.notes) } : {}) } } : {}),
@@ -685,7 +692,7 @@ async function mainCheckup(parsed: CliArguments, rootLabel?: string): Promise<nu
   let report: Report;
   let full: Report;
   try {
-    full = await runCheckup(parsed.root, { offline: settings.offline, maxExamples: examplesToCollect(settings), ignore: analysisIgnores(parsed.root, settings), plan: settings.plan, attributeSelectors: settings.attributeSelectors, project: parsed.project, only: settings.only, skip: settings.skip, since: parsed.since, ...(settings.rules ? { rules: settings.rules } : {}), ...(settings.ignoreDependencies ? { ignoreDependencies: settings.ignoreDependencies } : {}) });
+    full = await runCheckup(parsed.root, { offline: settings.offline, maxExamples: examplesToCollect(settings), ignore: analysisIgnores(parsed.root, settings), plan: settings.plan, attributeSelectors: settings.attributeSelectors, project: parsed.project, only: settings.only, skip: settings.skip, since: parsed.since, ...(parsed.staged ? { staged: true } : {}), ...(settings.rules ? { rules: settings.rules } : {}), ...(settings.ignoreDependencies ? { ignoreDependencies: settings.ignoreDependencies } : {}) });
   } catch (error) {
     if (error instanceof ProjectNotFoundError || error instanceof UnknownCheckError || error instanceof SinceError || error instanceof RuleTimeoutError) return usageError(error);
     throw error;
@@ -799,7 +806,7 @@ async function mainWatch(parsed: CliArguments, initial: RunSettings): Promise<nu
     run: async () => {
       const { config, directory } = loadRunConfig(parsed.root, parsed.config, parsed.inlineConfig, parsed.configOverride);
       const settings = resolveSettings(parsed, config, directory);
-      const full = await runCheckup(parsed.root, { offline: settings.offline, maxExamples: examplesToCollect(settings), ignore: analysisIgnores(parsed.root, settings), plan: settings.plan, attributeSelectors: settings.attributeSelectors, project: parsed.project, only: settings.only, skip: settings.skip, since: parsed.since, cache, ...(settings.rules ? { rules: settings.rules } : {}), ...(settings.ignoreDependencies ? { ignoreDependencies: settings.ignoreDependencies } : {}) });
+      const full = await runCheckup(parsed.root, { offline: settings.offline, maxExamples: examplesToCollect(settings), ignore: analysisIgnores(parsed.root, settings), plan: settings.plan, attributeSelectors: settings.attributeSelectors, project: parsed.project, only: settings.only, skip: settings.skip, since: parsed.since, ...(parsed.staged ? { staged: true } : {}), cache, ...(settings.rules ? { rules: settings.rules } : {}), ...(settings.ignoreDependencies ? { ignoreDependencies: settings.ignoreDependencies } : {}) });
       const report = capExamples(full, settings.maxExamples);
       const baseline = applicableBaseline(readBaseline(settings.baselinePath), parsed.project);
       if (baseline) report.baseline = compareWithBaseline(report, baseline, settings.baselinePath, parsed.project);

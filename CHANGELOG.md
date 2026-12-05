@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+No score or grade changes.
+
+- **`--staged`**: keeps only the findings in files staged for commit, for a pre-commit hook, the way `--since` keeps those a branch changed. Grades, score and measures stay the whole repository's, so `--staged --offline --fail-on regression` stops a commit only when a number gets worse. Also in the MCP server's `checkup` tool.
+- **`init` adds the pre-commit line** to `.husky/pre-commit` when the repository uses husky and has a baseline, after any commands already there. Without husky nothing changes; without a baseline it prints the line instead.
+
 ## 2.4.1 (2026-12-01)
 
 No score or grade changes.

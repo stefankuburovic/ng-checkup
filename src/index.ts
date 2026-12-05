@@ -41,7 +41,7 @@ import { buildPlan } from './plan.js';
 import { scanSourceFile, scanTemplateFile, type SourceFileFacts, type TemplateFact } from './scan.js';
 import { readI18n } from './i18n.js';
 import { judgeTranslations, type TranslationFacts, type TranslationLibrary } from './translations.js';
-import { changedFilesSince, narrowToChanged } from './since.js';
+import { changedFilesSince, changedFilesStaged, narrowToChanged, SinceError } from './since.js';
 import { scanStylesheetFile } from './stylesheets.js';
 
 /** The example cap of a `--since` run before narrowing: high enough that no finding in a real repository is cut. */
@@ -182,7 +182,8 @@ export async function runCheckup(root: string, options: CheckupOptions = {}): Pr
   const keep = checkFilter(options);
   const absoluteRoot = resolve(root);
   // Read the changed files first, so a bad ref fails before a minute of analysis. Examples are uncapped for the run and capped again after narrowing, or a changed file past the fifth example would be lost.
-  const changed = options.since ? changedFilesSince(absoluteRoot, options.since) : undefined;
+  if (options.since && options.staged) throw new SinceError('--since and --staged both narrow the findings; use one of them.');
+  const changed = options.staged ? changedFilesStaged(absoluteRoot) : options.since ? changedFilesSince(absoluteRoot, options.since) : undefined;
   const context = await buildContext(absoluteRoot, changed ? { ...options, maxExamples: UNCAPPED_EXAMPLES } : options);
   // AngularJS comes first when there is any: it blocks everything else. A Primo VE customization
   // package is AngularJS too, but it does not move to Angular through ngUpgrade; it is rebuilt in
@@ -223,7 +224,7 @@ export async function runCheckup(root: string, options: CheckupOptions = {}): Pr
       ...(context.workspace.subfolder ? { workspaceFolder: context.workspace.subfolder } : {}),
     },
     checks,
-    ...(changed && options.since ? { since: { ref: options.since, base: changed.base, changedFiles: changed.files.size } } : {}),
+    ...(changed && options.staged ? { since: { ref: 'the index', base: changed.base, changedFiles: changed.files.size, staged: true as const } } : changed && options.since ? { since: { ref: options.since, base: changed.base, changedFiles: changed.files.size } } : {}),
     durationMs: Date.now() - started,
     ...(plan ? { plan } : {}),
     ...(migration ? { migration } : {}),

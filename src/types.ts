@@ -213,6 +213,12 @@ export interface CheckupOptions {
    * score and measures stay the whole repository's.
    */
   since?: string;
+  /**
+   * `--staged`: keep only the findings that name a file staged for commit,
+   * for a pre-commit hook. Like `since`, grades, score and measures stay the
+   * whole repository's. Not together with `since`.
+   */
+  staged?: boolean;
 }
 
 /**

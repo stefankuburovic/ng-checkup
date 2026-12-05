@@ -239,6 +239,14 @@ npx ng-checkup-cli --since origin/main --report checkup.comment.md
 
 Keeps only the findings in files the branch changed since its merge base with `origin/main`, committed or not, untracked files included: the list a pull-request comment wants, without the backlog the repository already had. The analysis still reads everything, since a cycle or an unused file only shows against the rest, and the grades, score and measures stay the whole repository's, so `--fail-on regression` means the same with and without it. Every report format says the findings were narrowed. In CI the target branch has to be fetched (`actions/checkout` with `fetch-depth: 0`); a shallow clone has no merge base, and the run says so.
 
+### Before a commit
+
+```bash
+npx ng-checkup-cli --staged --offline --fail-on regression
+```
+
+The same narrowing to the files staged for commit, for a pre-commit hook: the commit shows what it touches, and stops only when a number gets worse than the baseline. `ng-checkup init` adds this line to `.husky/pre-commit` when the repository uses husky and has a baseline. The analysis reads the working tree, not the index, so a file staged in part is checked with its unstaged lines too; with lint-staged, put the line after `npx lint-staged`, which hides unstaged changes while it runs. `--staged` and `--since` do not go together.
+
 ## History
 
 ```bash
@@ -550,6 +558,9 @@ Options:
       --since <ref>      Keep only the findings in files changed since the merge
                          base of <ref> and HEAD (origin/main); grades, score
                          and baseline stay the whole repository's
+      --staged           Keep only the findings in files staged for commit, for a
+                         pre-commit hook; grades, score and baseline stay the
+                         whole repository's
       --attribute-selectors
                          Also list directives, and components with an attribute
                          selector ([appTooltip], button[mat-button]), that no

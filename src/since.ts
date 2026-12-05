@@ -22,6 +22,8 @@ export interface SinceInfo {
   base: string;
   /** Files changed since the merge base, committed or not, untracked ones included. */
   changedFiles: number;
+  /** Set by `--staged`: the files are the ones staged for commit, and `ref` and `base` say so. */
+  staged?: true;
 }
 
 /** A `--since` ref git could not resolve, or a root that is not in a git checkout. */
@@ -53,6 +55,28 @@ export function changedFilesSince(root: string, ref: string): { base: string; fi
   const changed = git('diff', '--name-only', '--relative', '--diff-filter=d', base).split('\n');
   const untracked = git('ls-files', '--others', '--exclude-standard').split('\n');
   return { base: base.slice(0, 12), files: new Set([...changed, ...untracked].filter((path) => path.length > 0)) };
+}
+
+/**
+ * `--staged`: report paths of the files staged for commit, added, copied,
+ * modified or renamed (a deleted file has nothing left to analyse). Meant for
+ * a pre-commit hook.
+ *
+ * The analysis reads the working tree, not the index, so a file staged in
+ * part is checked with its unstaged lines too. lint-staged hides the unstaged
+ * changes while the hook runs, which is why the README sets the hook up
+ * after it.
+ *
+ * @throws SinceError outside a git checkout.
+ */
+export function changedFilesStaged(root: string): { base: string; files: Set<string> } {
+  let output: string;
+  try {
+    output = execFileSync('git', ['-C', root, 'diff', '--cached', '--name-only', '--relative', '--diff-filter=ACMR'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch {
+    throw new SinceError(`--staged: ${root} is not in a git checkout, so there is nothing staged to check.`);
+  }
+  return { base: 'index', files: new Set(output.split('\n').map((path) => path.trim()).filter((path) => path.length > 0)) };
 }
 
 /**

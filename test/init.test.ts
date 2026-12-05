@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { formatJsonLike, githubWorkflow, gitlabJob, planInit, type InitFileSystem } from '../src/init.js';
+import { formatJsonLike, githubWorkflow, gitlabJob, planInit, preCommitLine, type InitFileSystem } from '../src/init.js';
 
 /** An in-memory repository: path to content. A key ending in `/` is an empty directory. */
 function memory(files: Record<string, string>): InitFileSystem {
@@ -30,6 +30,27 @@ describe('planInit', () => {
     expect(plan.ci).toBe('github');
     expect(plan.nextSteps).toEqual(['npm install', 'npm run checkup']);
     expect(plan.notes).toEqual([]);
+  });
+
+  it('adds the checkup to a husky pre-commit hook only with a baseline', () => {
+    const base = { 'package.json': angularPackage, 'angular.json': '{}', '.husky/': '', 'pnpm-lock.yaml': '' };
+    expect(preCommitLine('pnpm')).toBe('pnpm exec ng-checkup --staged --offline --fail-on regression');
+
+    const created = planInit(memory({ ...base, 'ng-checkup.baseline.json': '{}' }), { version: '2.6.0' }).changes.find((change) => change.path === '.husky/pre-commit');
+    expect(created).toMatchObject({ action: 'create', content: 'pnpm exec ng-checkup --staged --offline --fail-on regression\n' });
+
+    const appended = planInit(memory({ ...base, '.husky/pre-commit': 'npx lint-staged' }), { version: '2.6.0', baseline: '{}' }).changes.find((change) => change.path === '.husky/pre-commit');
+    expect(appended).toMatchObject({ action: 'update', content: 'npx lint-staged\npnpm exec ng-checkup --staged --offline --fail-on regression\n' });
+
+    const kept = planInit(memory({ ...base, 'ng-checkup.baseline.json': '{}', '.husky/pre-commit': 'npx ng-checkup-cli --staged\n' }), { version: '2.6.0' });
+    expect(kept.changes.map((change) => change.path)).not.toContain('.husky/pre-commit');
+    expect(kept.notes).toContain('Kept the existing .husky/pre-commit.');
+
+    const withoutBaseline = planInit(memory(base), { version: '2.6.0' });
+    expect(withoutBaseline.changes.map((change) => change.path)).not.toContain('.husky/pre-commit');
+    expect(withoutBaseline.notes.some((note) => note.startsWith('No baseline, so no pre-commit hook was added.'))).toBe(true);
+
+    expect(planInit(memory({ 'package.json': angularPackage, 'angular.json': '{}', 'ng-checkup.baseline.json': '{}' }), { version: '2.6.0' }).changes.map((change) => change.path)).not.toContain('.husky/pre-commit');
   });
 
   it('is idempotent: a second run on the result plans nothing', () => {
