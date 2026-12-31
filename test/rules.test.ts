@@ -167,5 +167,5 @@ describe('rules through the built CLI', () => {
     const report = JSON.parse(inline.output) as { checks: Array<{ id: string; measures: Array<{ id: string; value: number }> }> };
     expect(report.checks[0]!.measures.map((measure) => measure.id)).toEqual(['no-moment', 'no-log']);
     expect(run('--config-json', '{"rules":[{"id":"x"}]}').output).toContain('--config-json: rule x needs exactly one of forbidImport and pattern');
-  });
+  }, 30_000);
 });

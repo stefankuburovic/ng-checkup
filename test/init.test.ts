@@ -1,3 +1,4 @@
+import { removeTemp, writeTemp } from './helpers.js';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { formatJsonLike, githubWorkflow, gitlabJob, planInit, preCommitLine, type InitFileSystem } from '../src/init.js';
@@ -184,7 +185,15 @@ describe('the ng add schematic', () => {
     const tree = fakeTree({ 'package.json': angularPackage, 'angular.json': '{}', '.github/dependabot.yml': '' });
     const logged: string[] = [];
     const logger = { info: (line: string) => logged.push(line), warn: (line: string) => logged.push(`warn: ${line}`) };
-    await ngAdd({ ci: 'auto' })(tree, { logger });
+    // The schematic measures the folder it runs in; this repository's own may hold the whole corpus.
+    const root = writeTemp({ 'package.json': angularPackage });
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(root);
+    try {
+      await ngAdd({ ci: 'auto' })(tree, { logger });
+    } finally {
+      cwd.mockRestore();
+      removeTemp(root);
+    }
 
     expect(JSON.parse(tree.files['package.json']!).scripts.checkup).toBe('ng-checkup');
     expect(JSON.parse(tree.files['package.json']!).devDependencies).toBeUndefined();

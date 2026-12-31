@@ -563,7 +563,10 @@ a.ov-path:hover .ov-path-dir { color: var(--ov-text); }
   .ov-verdict, .ov-areas, .ov-changes, .ov-projects { break-inside: avoid; }
   .ov-score-value { font-size: 44pt; }
   .ov-summary { font-size: 13pt; }
-  .ov-area-list, .ov-project-list { columns: 3 150px; }
+  .ov-area-list, .ov-project-list { columns: 2; }
+  /* Paper is narrower than the screen breakpoint that stacks the radar; side by side, page 1 keeps room for the rest. */
+  .ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-verdict { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); }
+  .ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-radar { grid-row: 1 / span 3; }
   .ov a:hover :is(.ov-area-name, .ov-project-name) { text-decoration: none; }
 }
 /* Same rules for the on-screen print preview (data-theme="print"). */
