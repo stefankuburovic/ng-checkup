@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+No score or grade changes.
+
+- **Report templates**: `--template default`, `executive` or `print`, or `template` in the config file. The same content in all of them. `executive` puts the verdict and the top priorities on the first page and folds each area to one line; `print` is a document with its contents on the page and page numbers in the PDF. The default report stays as it is.
+- **The client report is the `print` template with a cover**: serif headings, flat sections and tables, page numbers. Its content is unchanged.
+- **Filter and search in the HTML report**, in every template except the client report: text over findings, files and ids, severity, area, and a view by file. The page now has one inline script for it; without scripts the report is complete and the bar does not show. A content security policy in the page allows that script by its hash and blocks anything that would load from the network.
+- **`--report-css <file.css>`**, or `reportCss` in the config file: the company's colours and logo on the HTML report. The stylesheet and its images go into the file; a network address or `@import` is refused.
+- **Print fix** for every HTML report: on paper a long `ng generate` command wraps instead of being cut off.
+
 ## 2.6.0 (2026-12-31)
 
 No score or grade changes.

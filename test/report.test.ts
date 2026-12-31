@@ -59,8 +59,9 @@ describe('renderHtml', () => {
   });
 
   it('is self-contained: no external script, stylesheet, font or image', () => {
-    // The favicon is a data URI and gradients are fragment references; nothing leaves the page.
-    expect(html).not.toMatch(/<script|<link(?! rel="icon" href="data:)|@import|url\((?!#)|src="http/i);
+    // The favicon is a data URI and gradients are fragment references; the one script is inline. Nothing leaves the page.
+    expect(html.match(/<script/g)).toHaveLength(1);
+    expect(html).not.toMatch(/<script[^>]|<link(?! rel="icon" href="data:)|@import|url\((?!#)|src="http/i);
   });
 
   it('lists the remaining files beyond the examples', () => {

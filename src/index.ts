@@ -56,7 +56,9 @@ export type * from './types.js';
 // The renderers and the score are public so a script can turn a report from
 // `runCheckup` into the same HTML or Markdown the CLI writes, e.g. to post it
 // as a pull-request comment.
-export { renderHtml } from './report/html.js';
+export { renderHtml, type HtmlOptions } from './report/html.js';
+export { REPORT_TEMPLATES, type ReportTemplate } from './report/template.js';
+export { loadReportCss } from './report/report-css.js';
 export { renderMarkdown } from './report/markdown.js';
 export { renderSarif } from './report/sarif.js';
 export { COMMENT_MARKER, renderComment } from './report/comment.js';

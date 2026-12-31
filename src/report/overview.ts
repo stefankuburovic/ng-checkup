@@ -48,9 +48,10 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * shape (`.ov-glyph`) and its word, and a change carries a triangle and the
  * word Better or Worse. Everything that names something links to it: a tally
  * card to its grade group, an area or a change to its section, a file to the
- * editor at its line.
+ * editor at its line. `afterVerdict` is a block to put between the verdict and
+ * the areas.
  */
-export function renderOverview(report: Report, options: { editor: Editor; variant: OverviewVariant }): string {
+export function renderOverview(report: Report, options: { editor: Editor; variant: OverviewVariant; afterVerdict?: string }): string {
   const { project, checks } = report;
   const comparison = report.baseline;
   const score = overallScore(report);
@@ -123,7 +124,7 @@ ${tabs.length > 0 ? `  <div class="ov-views" role="radiogroup" aria-label="Overv
         .join('\n      ')}
     </ul>
   </div>
-${projectsBlock(report)}
+${options.afterVerdict ? `  ${options.afterVerdict}\n` : ''}${projectsBlock(report)}
   <section class="ov-areas" aria-labelledby="ov-areas-h">
     <div class="ov-section-head"><h2 class="ov-h2" id="ov-areas-h">${plural(checks.length, 'area')}</h2><p class="ov-aside">Worst first · a row opens its findings${options.editor === 'none' ? '' : `, a file opens in ${escape(editorName(options.editor))}`}</p></div>
     <ol class="ov-area-list">

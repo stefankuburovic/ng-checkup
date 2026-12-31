@@ -11,6 +11,9 @@ import type { Editor } from './editor.js';
 import { OVERVIEW_STYLES } from './overview-css.js';
 import { fileLink, OVERVIEW_CHANGE_LIMIT, projectAnchor, renderOverview, type OverviewVariant } from './overview.js';
 import type { FileRef } from '../types.js';
+import { BLOCK_ORDER, TEMPLATE_STYLES, type ReportBlock, type ReportTemplate } from './template.js';
+import { reportCssBlock, reportLogo } from './report-css.js';
+import { contentSecurityPolicy, reportTools, TOOLS_SCRIPT, TOOLS_STYLES } from './tools.js';
 
 /** How the HTML report links files and lays out its overview. */
 export interface HtmlOptions {
@@ -25,6 +28,10 @@ export interface HtmlOptions {
    * until someone asks for them.
    */
   examples?: number;
+  /** The report template (default `default`). A client report is always `print`, with its cover. */
+  template?: ReportTemplate;
+  /** The text of a stylesheet for the company's colours and logo, as `loadReportCss` returns it. */
+  css?: string;
 }
 
 /** How many more files each "and N more" opens. */
@@ -46,60 +53,64 @@ interface FileList {
  * meant to be mailed to a client, attached to a ticket or opened on a machine
  * without network, and it describes a private codebase. So there is no
  * external font, script, stylesheet or image, and nothing on the page phones
- * home. It follows the system light/dark preference and prints cleanly, since
+ * home, which its content security policy enforces. The one script is inline
+ * and only filters what is already there (see `tools.ts`); without it the page
+ * is complete. It follows the system light/dark preference and prints cleanly, since
  * "save as PDF" is how many readers will pass it on.
  */
 export function renderHtml(report: Report, options: HtmlOptions = {}): string {
   const editor = options.editor ?? 'vscode';
   const links: FileRenderer = (ref) => fileLink(ref, report.root, editor);
   const file: FileList = { link: links, examples: options.examples ?? 5 };
-  if (report.client) return renderClientHtml(report, report.client, file);
+  if (report.client) return renderClientHtml(report, report.client, file, options.css);
   const { project } = report;
   const score = overallScore(report);
   const priorities = topPriorities(report);
   const changes = report.baseline ? report.baseline.regressions.length + report.baseline.improvements.length : 0;
-  const contents = tableOfContents(report, { priorities: priorities.length > 0, changes: changes > OVERVIEW_CHANGE_LIMIT });
+  const template = options.template ?? 'default';
+  const order = BLOCK_ORDER[template];
+  const contents = tableOfContents(report, { priorities: priorities.length > 0, changes: changes > OVERVIEW_CHANGE_LIMIT }, order, template === 'print');
+  const blocks: Record<ReportBlock, string> = {
+    priorities: priorities.length === 0 ? '' : prioritiesSection(priorities),
+    projects: report.projects ? projectsSection(report) : '',
+    changes: report.baseline && changes > OVERVIEW_CHANGE_LIMIT ? baselineSection(report.baseline) : '',
+    migration: report.migration ? migrationSection(report.migration) : '',
+    plan: report.plan ? planSection(report.plan) : '',
+  };
+  // The manager's first page holds the verdict and what to act on, so there the priorities stand inside the overview.
+  const executive = template === 'executive';
+  const tools = reportTools(report);
 
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+${contentSecurityPolicy(tools ? TOOLS_SCRIPT : undefined)}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="${escape(`${report.tool.name} ${report.tool.version}`)}">
 ${FAVICON}
 <title>Angular checkup: ${escape(project.name)}</title>
-<style>${STYLES}${OVERVIEW_STYLES}${contents.style}</style>
+<style>${STYLES}${OVERVIEW_STYLES}${tools ? TOOLS_STYLES : ''}${TEMPLATE_STYLES[template]}${contents.style}${options.css === undefined ? '' : reportCssBlock(options.css)}</style>
 </head>
-<body>
-${contents.nav}
+<body data-template="${template}">
+${template === 'print' ? '' : contents.nav}
 <main>
-  ${renderOverview(report, { editor, variant: options.overview ?? 'radial' })}
+  ${reportLogo(options.css)}
+  ${renderOverview(report, { editor, variant: options.overview ?? 'radial', ...(executive ? { afterVerdict: blocks.priorities } : {}) })}
 
-  ${
-    priorities.length === 0
-      ? ''
-      : `<section aria-labelledby="priorities">
-    <h2 id="priorities" class="section-title">Top priorities</h2>
-    <ol class="priorities">
-      ${priorities
-        .map(
-          ({ check, finding }) =>
-            `<li><span class="chip sev-${finding.severity}">${severityLabel(finding.severity)}</span><span><strong>${inline(finding.message)}</strong> <a href="#${check.id}" class="area">${escape(check.title)}</a></span></li>`,
-        )
-        .join('\n      ')}
-    </ol>
-  </section>`
-  }
+  ${template === 'print' ? contents.nav : ''}
 
-  ${report.projects ? projectsSection(report) : ''}
+  ${order
+    .filter((block) => !(executive && block === 'priorities'))
+    .map((block) => blocks[block])
+    .filter(Boolean)
+    .join('\n\n  ')}
 
-  ${report.baseline && changes > OVERVIEW_CHANGE_LIMIT ? baselineSection(report.baseline) : ''}
+  ${executive ? `<h2 class="details-title">Details for the team</h2>\n  <p>Every area with its measures and findings. An area opens to its findings.</p>` : ''}
 
-  ${report.migration ? migrationSection(report.migration) : ''}
+  ${tools}
 
-  ${report.plan ? planSection(report.plan) : ''}
-
-  ${report.checks.map((check) => checkSection(check, file)).join('\n  ')}
+  ${report.checks.map((check) => checkSection(check, file, { fold: executive })).join('\n  ')}
 
   ${report.suppressed && report.suppressed.length > 0 ? suppressedSection(report.suppressed, file) : ''}
 
@@ -108,6 +119,7 @@ ${contents.nav}
     <p>Generated by ${escape(report.tool.name)} ${escape(report.tool.version)} in ${escape(formatDuration(report.durationMs))}.</p>
   </footer>
 </main>
+${tools ? `<script>${TOOLS_SCRIPT}</script>` : ''}
 </body>
 </html>
 `;
@@ -122,9 +134,10 @@ ${contents.nav}
  * notes file. The team reads the appendix, which is the full standard report.
  * Everything up to the notes is generated from the measurements; nothing in
  * it is an estimate, which is why the estimate column lives in the notes.
- * Prints to PDF with the cover and the appendix on pages of their own.
+ * It is the `print` template with a cover in front: the cover and the appendix
+ * are pages of their own in the PDF.
  */
-function renderClientHtml(report: Report, client: NonNullable<Report['client']>, file: FileList): string {
+function renderClientHtml(report: Report, client: NonNullable<Report['client']>, file: FileList, css: string | undefined): string {
   const { project } = report;
   const score = overallScore(report);
   const graded = report.checks.filter((check) => check.grade !== 'info');
@@ -160,15 +173,17 @@ function renderClientHtml(report: Report, client: NonNullable<Report['client']>,
 <html lang="en">
 <head>
 <meta charset="utf-8">
+${contentSecurityPolicy(undefined)}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="generator" content="${escape(`${report.tool.name} ${report.tool.version}`)}">
 ${FAVICON}
 <title>${escape(checkName)}: ${escape(client.name)}</title>
-<style>${STYLES}${OVERVIEW_STYLES}${CLIENT_STYLES}${report.history ? CHART_STYLES : ''}</style>
+<style>${STYLES}${OVERVIEW_STYLES}${TEMPLATE_STYLES.print}${CLIENT_STYLES}${report.history ? CHART_STYLES : ''}${css === undefined ? '' : reportCssBlock(css)}</style>
 </head>
-<body>
+<body data-template="print">
 <main>
   <header class="cover">
+    ${reportLogo(css)}
     <p class="eyebrow">${escape(checkName)}</p>
     <h1>${escape(client.name)}</h1>
     <p class="cover-project">${escape(project.name)}${project.angularVersion ? ` · Angular ${escape(project.angularVersion)}` : ''}</p>
@@ -277,7 +292,7 @@ ${FAVICON}
     ${report.projects ? projectsSection(report) : ''}
     ${report.migration ? migrationSection(report.migration) : ''}
     ${plan ? planSection(plan) : ''}
-    ${report.checks.map((check) => checkSection(check, file, false)).join('\n  ')}
+    ${report.checks.map((check) => checkSection(check, file, { ids: false })).join('\n  ')}
   </div>
 
   <footer>
@@ -288,6 +303,21 @@ ${FAVICON}
 </body>
 </html>
 `;
+}
+
+/** The findings to act on first, each linking to its area. */
+function prioritiesSection(priorities: ReturnType<typeof topPriorities>): string {
+  return `<section class="priorities-block" aria-labelledby="priorities">
+    <h2 id="priorities" class="section-title">Top priorities</h2>
+    <ol class="priorities">
+      ${priorities
+        .map(
+          ({ check, finding }) =>
+            `<li><span class="chip sev-${finding.severity}">${severityLabel(finding.severity)}</span><span><strong>${inline(finding.message)}</strong> <a href="#${check.id}" class="area">${escape(check.title)}</a></span></li>`,
+        )
+        .join('\n      ')}
+    </ol>
+  </section>`;
 }
 
 /** The score as a ring: the arc length is the score, the colour its band. */
@@ -308,19 +338,20 @@ function scoreRing(score: number): string {
  * The contents column: every section of the report, the areas with their
  * grade shape, each a link that scrolls to it. Fixed beside the report on a
  * wide screen, hidden on a narrow one (the overview lists the areas there)
- * and in print. No script: the entry of the section a click went to is marked
+ * and in print. The `print` template has it on the page instead, after the
+ * overview (`inPage`). No script: the entry of the section a click went to is marked
  * through `:target`, from one rule written for this report's ids.
  */
-function tableOfContents(report: Report, has: { priorities: boolean; changes: boolean }): { nav: string; style: string } {
-  const sections = [
-    { id: 'overview', label: 'Overview' },
-    ...(has.priorities ? [{ id: 'priorities', label: 'Top priorities' }] : []),
-    ...(report.projects ? [{ id: 'projects', label: 'Projects' }] : []),
-    ...(has.changes ? [{ id: 'changes', label: 'All changes' }] : []),
-    ...(report.migration ? [{ id: 'migration-title', label: 'Migration plan' }] : []),
-    ...(report.plan ? [{ id: 'plan-title', label: `Upgrade plan to ${report.plan.to}` }] : []),
-  ];
-  const nav = `<nav class="toc" aria-label="Contents">
+function tableOfContents(report: Report, has: { priorities: boolean; changes: boolean }, order: readonly ReportBlock[], inPage: boolean): { nav: string; style: string } {
+  const entries: Record<ReportBlock, { id: string; label: string } | undefined> = {
+    priorities: has.priorities ? { id: 'priorities', label: 'Top priorities' } : undefined,
+    projects: report.projects ? { id: 'projects', label: 'Projects' } : undefined,
+    changes: has.changes ? { id: 'changes', label: 'All changes' } : undefined,
+    migration: report.migration ? { id: 'migration-title', label: 'Migration plan' } : undefined,
+    plan: report.plan ? { id: 'plan-title', label: `Upgrade plan to ${report.plan.to}` } : undefined,
+  };
+  const sections = [{ id: 'overview', label: 'Overview' }, ...order.flatMap((block) => entries[block] ?? [])];
+  const nav = `<nav class="toc${inPage ? ' toc-inline' : ''}" aria-label="Contents">
   <p class="toc-title">Contents</p>
   <ul>
     ${sections.map((section) => `<li><a href="#${section.id}">${escape(section.label)}</a></li>`).join('\n    ')}
@@ -434,22 +465,27 @@ function overviewCard(check: CheckResult): string {
   return `<a class="card" href="#${check.id}"><span class="pill grade-${check.grade}">${gradeLabel(check.grade)}</span><strong>${escape(check.title)}</strong><span class="card-summary">${inline(check.summary)}</span></a>`;
 }
 
-/** The full section of one check: summary, metric grid, findings. */
-function checkSection(check: CheckResult, file: FileList, ids = true): string {
-  return `<section class="check" id="${check.id}" aria-labelledby="${check.id}-title">
-    <div class="check-head">
+/**
+ * The full section of one check: summary, metric grid, findings. `fold` puts
+ * the last two behind the first, opened by a click; `ids` are left out for a
+ * client, who will not silence anything.
+ */
+function checkSection(check: CheckResult, file: FileList, { ids = true, fold = false }: { ids?: boolean; fold?: boolean } = {}): string {
+  const head = `<div class="check-head">
       <h2 id="${check.id}-title">${escape(check.title)}</h2>
       <span class="pill grade-${check.grade}">${gradeLabel(check.grade)}</span>
     </div>
-    <p class="check-summary">${inline(check.summary)}</p>
-    ${
-      check.metrics.length === 0
-        ? ''
-        : `<dl class="metrics">
+    <p class="check-summary">${inline(check.summary)}</p>`;
+  const body = `${
+    check.metrics.length === 0
+      ? ''
+      : `<dl class="metrics">
       ${check.metrics.map((metric) => `<div class="metric"><dt>${escape(metric.label)}</dt><dd>${escape(String(metric.value))}</dd>${metric.hint ? `<dd class="hint">${escape(metric.hint)}</dd>` : ''}</div>`).join('\n      ')}
     </dl>`
-    }
-    ${check.findings.length === 0 ? '' : `<ul class="findings">\n      ${check.findings.map((finding) => findingItem(finding, file, ids ? `${check.id}.${finding.rule}` : undefined)).join('\n      ')}\n    </ul>`}
+  }
+    ${check.findings.length === 0 ? '' : `<ul class="findings">\n      ${check.findings.map((finding) => findingItem(finding, file, ids ? `${check.id}.${finding.rule}` : undefined)).join('\n      ')}\n    </ul>`}`;
+  return `<section class="check" id="${check.id}" aria-labelledby="${check.id}-title">
+    ${fold && body.trim() ? `<details class="check-body"><summary>${head}</summary>\n    ${body}</details>` : `${head}\n    ${body}`}
   </section>`;
 }
 
@@ -458,7 +494,7 @@ function findingItem(finding: Finding, file: FileList, id?: string): string {
   const files = finding.files ?? [];
   // Files the run counted but did not keep (an API caller's capped report) can only be named, not opened.
   const unlisted = remainingCount(finding);
-  return `<li class="finding">
+  return `<li class="finding" data-severity="${finding.severity}">
         <div class="finding-head"><span class="chip sev-${finding.severity}">${severityLabel(finding.severity)}</span><strong>${inline(finding.message)}</strong>${id ? `<a class="finding-id" href="${CHECKS_DOCS}#${escape(id)}" title="Finding id: what an ng-checkup-ignore comment names"><code>${escape(id)}</code></a>` : ''}</div>
         ${finding.detail ? `<p>${inline(finding.detail)}</p>` : ''}
         ${files.length === 0 ? '' : `<ul class="files">${files.slice(0, file.examples).map((ref) => `<li>${file.link(ref)}</li>`).join('')}${moreFiles(files.slice(file.examples), unlisted, file.link)}</ul>`}
@@ -656,5 +692,8 @@ footer p { margin: 4px 0; }
   main { padding: 0; max-width: none; }
   .card:hover { border-color: var(--border); }
   .check { break-before: auto; }
+  .card, .metric, .priorities li { break-inside: avoid; }
+  .check-head, .check-summary, .section-title { break-after: avoid; }
+  .step code.command { white-space: normal; overflow: visible; }
 }
 `;

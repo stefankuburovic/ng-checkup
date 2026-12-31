@@ -134,6 +134,8 @@ npx ng-checkup-cli init --ci gitlab    # pick the CI instead of detecting it (gi
 | `ignoreDependencies` | runtime dependencies the unused-dependencies finding leaves out, because something loads them in a way the code does not show; a name, or `@scope/*` for a whole scope | |
 | `baseline` | the baseline file, relative to the config file (default `ng-checkup.baseline.json` in the root) | |
 | `plan` | add the upgrade plan to every run | `--plan` |
+| `template` | the [template](#report-templates) of the HTML report: `default`, `executive` or `print` | `--template` |
+| `reportCss` | a stylesheet with [your colours and logo](#your-colours-and-logo) for the HTML report, relative to this file | `--report-css` |
 | `attributeSelectors` | also list directives, and components with an attribute selector, that no template matches, and inputs and outputs no template binds | `--attribute-selectors` |
 | `only` | report only these areas, by [check id](https://github.com/stefankuburovic/ng-checkup/blob/main/docs/checks.md) (`["security", "dependencies"]`) | `--only` |
 | `skip` | leave these areas out of the report, the score and the baseline | `--skip` |
@@ -472,7 +474,7 @@ Defaults that changed between versions are applied per version: a component with
 | --- | --- |
 | `npx ng-checkup-cli` | summary and top five priorities in the terminal |
 | `npx ng-checkup-cli --verbose` | every finding with its files in the terminal |
-| `npx ng-checkup-cli --report checkup.html` | self-contained page: light and dark mode, prints cleanly to PDF, loads nothing from the network |
+| `npx ng-checkup-cli --report checkup.html` | self-contained page: light and dark mode, prints cleanly to PDF, loads nothing from the network; [templates](#report-templates) for a manager or a PDF |
 | `npx ng-checkup-cli --report checkup.md` | Markdown for a pull request, an issue or a wiki |
 | `npx ng-checkup-cli --report checkup.json` | everything, machine-readable |
 | `npx ng-checkup-cli --report checkup.sarif` | SARIF 2.1.0 for [GitHub code scanning](#in-ci) and other SARIF viewers |
@@ -487,6 +489,36 @@ Defaults that changed between versions are applied per version: a component with
 `--report` is repeatable, so one run can write all three files.
 
 The HTML report opens with an overview a manager can read on its own: the score with its move since the baseline, every area's grade, and the measures that got better or worse. A grade is always a shape and a word, never colour alone. Everything in it is a link: a grade card to its areas, an area or a measure to its section, and every file to your editor at its line (`--editor`, VS Code by default, plain text on CI). It opens on a radar of the graded areas around the score, so the shape shows at a glance which side the codebase is thin on, with tabs for the same overview as a list or as tiles; the tabs need no script, and print shows the one that is open. `--overview base` or `tiles` opens another tab first, and `--overview ledger`, `columns` or `changes` lays the overview out on its own, without tabs.
+
+Above the areas, the report filters: search over findings, files and ids, by severity, by area, and **By file**, which turns the findings round into one entry per file, the file with the worst findings first ("everything about `checkout-page.ts`"). This is the page's one script, inline and allowed by its hash in the page's content security policy, which blocks everything else from loading or running. Where scripts do not run, the bar does not show and the report is complete without it. A filtered report prints as filtered and says so.
+
+### Report templates
+
+The same report for another reader, with `--template` or `"template"` in the config file. Every template holds the same content; only the order and the look differ.
+
+| Template | For | What is different |
+| --- | --- | --- |
+| `default` | developers | the overview, what to fix first, then every area with its findings |
+| `executive` | a manager or team lead | the first page is the verdict and the top priorities; the roadmap comes next, and each area is one line until opened (print opens them all) |
+| `print` | a PDF | a document: contents on the page, flat sections, page numbers |
+
+The [client report](#client-report) is the `print` template with a cover, so `--client` takes no other template; one in the config file is for the runs without `--client`.
+
+### Your colours and logo
+
+`--report-css brand.css`, or `"reportCss"` in the config file (relative to it), adds a stylesheet after the template's, for every template and the client report:
+
+```css
+:root {
+  --accent: #0b7a75;
+  --report-logo: url(logo.svg);
+}
+@media screen and (prefers-color-scheme: dark) {
+  :root { --accent: #5fd0c9; }
+}
+```
+
+`--accent` colours the links, the headings' accents and the radar. The others are `--bg`, `--surface`, `--text`, `--muted`, `--border`, `--code-bg` and the grades `--good`, `--fair`, `--poor` and `--info`, each with a `-bg`. A colour set outside a media query applies to the dark theme too, so give both when you change a background. The stylesheet and the images and fonts it names go into the report, which stays one file; an address on the network or an `@import` is an error.
 
 <details>
 <summary>All options</summary>
@@ -564,6 +596,14 @@ Options:
                          the one open first; ledger (one row per area),
                          columns (by grade) and changes (what moved since the
                          baseline first) stand alone
+      --template <name>  Template of the HTML report: default, executive (the
+                         first page for a manager, areas folded to one line) or
+                         print (a document for PDF, contents and page numbers).
+                         Same content in all of them; a client report is print
+      --report-css <file.css>
+                         Your colours and logo on the HTML report: a stylesheet
+                         that sets --accent, --report-logo: url(logo.svg) and
+                         the like. It and its images go into the report file
       --since <ref>      Keep only the findings in files changed since the merge
                          base of <ref> and HEAD (origin/main); grades, score
                          and baseline stay the whole repository's
@@ -849,7 +889,7 @@ for (const check of report.checks) {
 await writeFile('checkup.md', renderMarkdown(report));
 ```
 
-`runCheckup` never writes anything. Its options mirror the flags (`offline`, `plan`, `attributeSelectors`, `project`, `ignore`, `only`, `skip`, `maxExamples`) and the config's `rules` (validate raw input with `parseRules`) and `ignoreDependencies`, plus `cache` from `createAnalysisCache()` to make repeated runs incremental. `renderHtml`, `renderMarkdown`, `renderSarif`, `overallScore`, `topPriorities`, `loadConfig`, `planInit` (what `init` would change, without writing it), `collectHistory` with `renderHistoryHtml` and `renderHistoryMarkdown`, and the baseline functions (`createBaseline`, `compareWithBaseline`, `baselineMeasures`, `readBaseline`, `serializeBaseline`) are exported too, along with the `Report`, `CheckResult`, `Finding` and `Grade` types. `Report` is also the schema of the JSON output.
+`runCheckup` never writes anything. Its options mirror the flags (`offline`, `plan`, `attributeSelectors`, `project`, `ignore`, `only`, `skip`, `maxExamples`) and the config's `rules` (validate raw input with `parseRules`) and `ignoreDependencies`, plus `cache` from `createAnalysisCache()` to make repeated runs incremental. `renderHtml` (with `template`, and `css` from `loadReportCss`), `renderMarkdown`, `renderSarif`, `overallScore`, `topPriorities`, `loadConfig`, `planInit` (what `init` would change, without writing it), `collectHistory` with `renderHistoryHtml` and `renderHistoryMarkdown`, and the baseline functions (`createBaseline`, `compareWithBaseline`, `baselineMeasures`, `readBaseline`, `serializeBaseline`) are exported too, along with the `Report`, `CheckResult`, `Finding` and `Grade` types. `Report` is also the schema of the JSON output.
 
 ## What leaves your machine
 

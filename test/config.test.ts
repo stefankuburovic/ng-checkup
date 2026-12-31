@@ -62,9 +62,9 @@ describe('resolveSettings', () => {
 
   it('lets every flag win over the config, and the config over the defaults', () => {
     const config = { reports: ['checkup.html'], failOn: 'fair' as const, maxExamples: 2, offline: true, ignore: ['x'] };
-    expect(resolveSettings(args({}), config, '/repo')).toEqual({ reports: ['/repo/checkup.html'], failOn: 'fair', maxExamples: 2, offline: true, plan: false, attributeSelectors: false, ignore: ['x'], baselinePath: '/repo/ng-checkup.baseline.json', html: { editor: 'vscode', overview: 'base', examples: 2 } });
+    expect(resolveSettings(args({}), config, '/repo')).toEqual({ reports: ['/repo/checkup.html'], failOn: 'fair', maxExamples: 2, offline: true, plan: false, attributeSelectors: false, ignore: ['x'], baselinePath: '/repo/ng-checkup.baseline.json', html: { editor: 'vscode', overview: 'base', examples: 2, template: 'default' } });
     expect(resolveSettings(args({ reports: ['/tmp/a.md'], failOn: 'poor', maxExamples: 9 }), config, '/repo')).toMatchObject({ reports: ['/tmp/a.md'], failOn: 'poor', maxExamples: 9 });
-    expect(resolveSettings(args({}), {}, '/repo')).toEqual({ reports: [], failOn: undefined, maxExamples: 5, offline: false, plan: false, attributeSelectors: false, ignore: undefined, baselinePath: '/repo/ng-checkup.baseline.json', html: { editor: 'vscode', overview: 'base', examples: 5 } });
+    expect(resolveSettings(args({}), {}, '/repo')).toEqual({ reports: [], failOn: undefined, maxExamples: 5, offline: false, plan: false, attributeSelectors: false, ignore: undefined, baselinePath: '/repo/ng-checkup.baseline.json', html: { editor: 'vscode', overview: 'base', examples: 5, template: 'default' } });
     expect(resolveSettings(args({}), { baseline: 'ci/base.json' }, '/repo/config').baselinePath).toBe('/repo/config/ci/base.json');
   });
 });

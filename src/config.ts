@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
+import { isReportTemplate, REPORT_TEMPLATES, type ReportTemplate } from './report/template.js';
 import { mergeRules, parseRules, type CustomRule } from './rules.js';
 
 /** Report file extensions the CLI can write, shared by the command line and the config file. */
@@ -44,6 +45,10 @@ export interface CheckupConfig {
   baseline?: string;
   /** As `--plan`: add the upgrade plan to every report. */
   plan?: boolean;
+  /** As `--template`: the template of the HTML report. */
+  template?: ReportTemplate;
+  /** As `--report-css`: a stylesheet for the HTML report, relative to the config file. */
+  reportCss?: string;
   /** As `--attribute-selectors`: also report directives and attribute-selector components no template matches, and inputs and outputs no template binds. */
   attributeSelectors?: boolean;
   /** As `--only`: the check ids to keep. */
@@ -55,7 +60,7 @@ export interface CheckupConfig {
 }
 
 /** Keys the file may contain. `$schema` is accepted so editors can attach one later. */
-const KNOWN_KEYS = new Set(['$schema', 'reports', 'failOn', 'maxExamples', 'offline', 'ignore', 'ignoreDependencies', 'baseline', 'plan', 'attributeSelectors', 'only', 'skip', 'rules']);
+const KNOWN_KEYS = new Set(['$schema', 'reports', 'failOn', 'maxExamples', 'offline', 'ignore', 'ignoreDependencies', 'baseline', 'plan', 'template', 'reportCss', 'attributeSelectors', 'only', 'skip', 'rules']);
 
 /**
  * Reads and validates the config file.
@@ -137,6 +142,15 @@ export function parseConfig(record: Record<string, unknown>, label: string): Che
   if (record['plan'] !== undefined) {
     if (typeof record['plan'] !== 'boolean') throw new Error(`${label}: plan must be true or false`);
     config.plan = record['plan'];
+  }
+  if (record['template'] !== undefined) {
+    const template = record['template'];
+    if (typeof template !== 'string' || !isReportTemplate(template)) throw new Error(`${label}: template must be one of ${REPORT_TEMPLATES.join(', ')}`);
+    config.template = template;
+  }
+  if (record['reportCss'] !== undefined) {
+    if (typeof record['reportCss'] !== 'string' || record['reportCss'].trim() === '') throw new Error(`${label}: reportCss must be a file path`);
+    config.reportCss = record['reportCss'];
   }
   if (record['attributeSelectors'] !== undefined) {
     if (typeof record['attributeSelectors'] !== 'boolean') throw new Error(`${label}: attributeSelectors must be true or false`);

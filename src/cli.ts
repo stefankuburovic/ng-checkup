@@ -12,6 +12,8 @@ import { planInit, type CiChoice, type InitPlan } from './init.js';
 import { cloneRemote, describeCheckout, parseRemote, type RemoteRepository } from './remote.js';
 import { renderHtml, type HtmlOptions } from './report/html.js';
 import { detectEditor, EDITORS, isEditor, type Editor } from './report/editor.js';
+import { loadReportCss } from './report/report-css.js';
+import { isReportTemplate, REPORT_TEMPLATES, type ReportTemplate } from './report/template.js';
 import { isOverviewVariant, OVERVIEW_VARIANTS, type OverviewVariant } from './report/overview.js';
 import { renderCodeQuality } from './report/codequality.js';
 import { renderComment } from './report/comment.js';
@@ -109,6 +111,14 @@ Options:
                          the one open first; ledger (one row per area),
                          columns (by grade) and changes (what moved since the
                          baseline first) stand alone
+      --template <name>  Template of the HTML report: default, executive (the
+                         first page for a manager, areas folded to one line) or
+                         print (a document for PDF, contents and page numbers).
+                         Same content in all of them; a client report is print
+      --report-css <file.css>
+                         Your colours and logo on the HTML report: a stylesheet
+                         that sets --accent, --report-logo: url(logo.svg) and
+                         the like. It and its images go into the report file
       --since <ref>      Keep only the findings in files changed since the merge
                          base of <ref> and HEAD (origin/main); grades, score
                          and baseline stay the whole repository's
@@ -241,6 +251,9 @@ export interface CliArguments {
   editor: Editor;
   /** `--overview`: the layout of the HTML overview. */
   overview: OverviewVariant;
+  /** `--template` and `--report-css` (absolute); undefined when not given, so the config can supply them. */
+  template?: ReportTemplate;
+  reportCss?: string;
   watch: boolean;
   color: boolean;
   config?: string;
@@ -287,8 +300,10 @@ export interface RunSettings {
   only?: string[];
   skip?: string[];
   rules?: CheckupConfig['rules'];
-  /** Editor links and overview layout of the HTML report. */
-  html: Required<HtmlOptions>;
+  /** Editor links, overview layout and template of the HTML report. */
+  html: HtmlOptions;
+  /** Absolute path of the report stylesheet, read by `withReportCss`. */
+  reportCss?: string;
 }
 
 /**
@@ -325,6 +340,8 @@ export function parseCliArguments(argv: string[], environment: NodeJS.ProcessEnv
       'trend-record': { type: 'boolean' },
       editor: { type: 'string' },
       overview: { type: 'string' },
+      template: { type: 'string' },
+      'report-css': { type: 'string' },
       config: { type: 'string' },
       'config-json': { type: 'string' },
       interactive: { type: 'boolean', short: 'i' },
@@ -363,6 +380,10 @@ export function parseCliArguments(argv: string[], environment: NodeJS.ProcessEnv
   const overview = values.overview?.trim().toLowerCase();
   if (overview !== undefined && !isOverviewVariant(overview)) throw new Error(`--overview takes ${OVERVIEW_VARIANTS.join(', ')}, got ${values.overview}`);
 
+  const template = values.template?.trim().toLowerCase();
+  if (template !== undefined && !isReportTemplate(template)) throw new Error(`--template takes ${REPORT_TEMPLATES.join(', ')}, got ${values.template}`);
+  if (template !== undefined && template !== 'print' && values.client !== undefined) throw new Error('a client report is the print template with a cover, so --client cannot be combined with another --template');
+
   let maxExamples: number | undefined;
   if (values['max-examples'] !== undefined) {
     maxExamples = Number(values['max-examples']);
@@ -391,6 +412,8 @@ export function parseCliArguments(argv: string[], environment: NodeJS.ProcessEnv
     ...(values.trend !== undefined ? { trend: { path: resolve(values.trend), record: values['trend-record'] ?? false } } : {}),
     editor: (editor as Editor | undefined) ?? detectEditor(environment),
     overview: (overview as OverviewVariant | undefined) ?? 'radial',
+    ...(template !== undefined ? { template } : {}),
+    ...(values['report-css'] !== undefined ? { reportCss: resolve(values['report-css']) } : {}),
     watch: values.watch ?? false,
     color: !values['no-color'] && environment['NO_COLOR'] === undefined && isTty,
     config: values.config,
@@ -425,6 +448,7 @@ export function parseInitArguments(argv: string[]): InitArguments | 'help' {
  * user typing a path expects.
  */
 export function resolveSettings(args: CliArguments, config: CheckupConfig, configDirectory: string): RunSettings {
+  const reportCss = args.reportCss ?? (config.reportCss ? resolve(configDirectory, config.reportCss) : undefined);
   return {
     reports: args.reports.length > 0 ? args.reports : (config.reports ?? []).map((report) => resolve(configDirectory, report)),
     failOn: args.failOn ?? config.failOn,
@@ -438,8 +462,14 @@ export function resolveSettings(args: CliArguments, config: CheckupConfig, confi
     skip: args.skip ?? config.skip,
     ...(config.rules ? { rules: config.rules } : {}),
     baselinePath: config.baseline ? resolve(configDirectory, config.baseline) : join(args.root, BASELINE_FILE),
-    html: { editor: args.editor, overview: args.overview, examples: args.maxExamples ?? config.maxExamples ?? 5 },
+    html: { editor: args.editor, overview: args.overview, examples: args.maxExamples ?? config.maxExamples ?? 5, template: args.template ?? config.template ?? 'default' },
+    ...(reportCss ? { reportCss } : {}),
   };
+}
+
+/** The settings with the report stylesheet read into them, so a missing or impossible one stops the run before the analysis. */
+function withReportCss(settings: RunSettings): RunSettings {
+  return settings.reportCss ? { ...settings, html: { ...settings.html, css: loadReportCss(settings.reportCss) } } : settings;
 }
 
 /** Parses the arguments after `baseline`. */
@@ -469,6 +499,7 @@ function readInlineConfig(value: string): CheckupConfig {
     ...config,
     ...(config.reports ? { reports: config.reports.map((report) => resolve(report)) } : {}),
     ...(config.baseline ? { baseline: resolve(config.baseline) } : {}),
+    ...(config.reportCss ? { reportCss: resolve(config.reportCss) } : {}),
   };
 }
 
@@ -680,8 +711,9 @@ async function mainCheckup(parsed: CliArguments, rootLabel?: string): Promise<nu
   try {
     const { config, directory } = loadRunConfig(parsed.root, parsed.config, parsed.inlineConfig, parsed.configOverride);
     // A remote repository's own config may name report files; they would be
-    // written into the temporary clone and deleted with it.
-    settings = resolveSettings(parsed, rootLabel ? { ...config, reports: undefined } : config, directory);
+    // written into the temporary clone and deleted with it. A stylesheet it
+    // names is someone else's and embeds files by path, so it stays out too.
+    settings = withReportCss(resolveSettings(parsed, rootLabel ? { ...config, reports: undefined, reportCss: undefined } : config, directory));
     baseline = applicableBaseline(readBaseline(settings.baselinePath), parsed.project);
     if (settings.failOn === 'regression' && !baseline) throw new Error(missingBaselineMessage(settings.baselinePath, parsed.project));
   } catch (error) {
@@ -806,7 +838,7 @@ async function mainWatch(parsed: CliArguments, initial: RunSettings): Promise<nu
     ignorePaths: initial.reports,
     run: async () => {
       const { config, directory } = loadRunConfig(parsed.root, parsed.config, parsed.inlineConfig, parsed.configOverride);
-      const settings = resolveSettings(parsed, config, directory);
+      const settings = withReportCss(resolveSettings(parsed, config, directory));
       const full = await runCheckup(parsed.root, { offline: settings.offline, maxExamples: examplesToCollect(settings), ignore: analysisIgnores(parsed.root, settings), plan: settings.plan, attributeSelectors: settings.attributeSelectors, project: parsed.project, only: settings.only, skip: settings.skip, since: parsed.since, ...(parsed.staged ? { staged: true } : {}), cache, ...(settings.rules ? { rules: settings.rules } : {}), ...(settings.ignoreDependencies ? { ignoreDependencies: settings.ignoreDependencies } : {}) });
       const report = capExamples(full, settings.maxExamples);
       const baseline = applicableBaseline(readBaseline(settings.baselinePath), parsed.project);
