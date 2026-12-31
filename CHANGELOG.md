@@ -8,7 +8,7 @@ No score or grade changes.
 - **The client report is the `print` template with a cover**: serif headings, flat sections and tables, page numbers. Its content is unchanged.
 - **Filter and search in the HTML report**, in every template except the client report: text over findings, files and ids, severity, area, and a view by file. The page now has one inline script for it; without scripts the report is complete and the bar does not show. A content security policy in the page allows that script by its hash and blocks anything that would load from the network.
 - **`--report-css <file.css>`**, or `reportCss` in the config file: the company's colours and logo on the HTML report. The stylesheet and its images go into the file; a network address or `@import` is refused.
-- **Print fix** for every HTML report: on paper a long `ng generate` command wraps instead of being cut off.
+- **Print fixes** for every HTML report: on paper a long `ng generate` command wraps instead of being cut off, the Poor, Fair, Good and Info counts keep their labels inside their boxes, a project's folder breaks after a slash or a hyphen, not in the middle of a word, and a table row stays on one page. On a phone, `--overview ledger` no longer scrolls sideways.
 
 ## 2.6.0 (2026-12-31)
 

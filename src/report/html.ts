@@ -424,7 +424,7 @@ function projectsSection(report: Report): string {
         .map((row) => {
           const { poor, fair } = projectAreas(row, report);
           const band: Grade = row.score === undefined ? 'info' : row.score >= 80 ? 'good' : row.score >= 50 ? 'fair' : 'poor';
-          return `<tr id="${projectAnchor(row.name)}"><td><strong>${escape(row.name)}</strong><br><code>${escape(row.root || '.')}</code></td><td>${escape(row.type)}</td><td class="num"><span class="pill grade-${band}">${row.score ?? '-'}</span></td><td class="num">${formatCount(row.sourceFiles)}</td><td class="num">${row.highFindings}</td><td>${pills(poor, 'poor')} ${pills(fair, 'fair')}</td></tr>`;
+          return `<tr id="${projectAnchor(row.name)}"><td><strong>${escape(row.name)}</strong><br><code class="project-root">${escape(row.root || '.').replaceAll('/', '/<wbr>')}</code></td><td>${escape(row.type)}</td><td class="num"><span class="pill grade-${band}">${row.score ?? '-'}</span></td><td class="num">${formatCount(row.sourceFiles)}</td><td class="num">${row.highFindings}</td><td>${pills(poor, 'poor')} ${pills(fair, 'fair')}</td></tr>`;
         })
         .join('\n      ')}
       </tbody>
@@ -551,8 +551,6 @@ const CLIENT_STYLES = `
   .cover { min-height: 60vh; border-bottom: 0; break-after: page; }
   .appendix { break-before: page; border-top: 0; }
   .notes { break-before: page; }
-  .table-wrap { overflow: visible; }
-  tr { break-inside: avoid; }
 }
 `;
 
@@ -600,6 +598,8 @@ h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.15; letter-spacing: -0.01e
 .projects th { color: var(--muted); font-weight: 600; font-size: 12.5px; }
 .projects .num { text-align: right; white-space: nowrap; }
 .projects code { color: var(--muted); font-size: 12.5px; }
+/* Breaks after a slash or a hyphen, and the column widens before a name breaks. */
+.projects .project-root { overflow-wrap: break-word; }
 .projects .pill { margin: 0 4px 4px 0; }
 .section-title { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 36px 0 12px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
@@ -692,7 +692,8 @@ footer p { margin: 4px 0; }
   main { padding: 0; max-width: none; }
   .card:hover { border-color: var(--border); }
   .check { break-before: auto; }
-  .card, .metric, .priorities li { break-inside: avoid; }
+  .card, .metric, .priorities li, tr { break-inside: avoid; }
+  .table-wrap { overflow: visible; }
   .check-head, .check-summary, .section-title { break-after: avoid; }
   .step code.command { white-space: normal; overflow: visible; }
 }

@@ -414,6 +414,7 @@ a.ov-path:hover .ov-path-dir { color: var(--ov-text); }
 .ov[data-variant="ledger"] .ov-area:last-child { border-bottom: 0; }
 .ov[data-variant="ledger"] .ov-area:is(:nth-child(1 of .g-fair), :nth-child(1 of .g-good), :nth-child(1 of .g-info)):not(:first-child) { border-top: 2px solid var(--ov-border-strong); }
 @media (max-width: 760px) {
+  .ov[data-variant="ledger"] .ov-verdict { grid-template-columns: minmax(0, 1fr); }
   .ov[data-variant="ledger"] .ov-area-row { grid-template-columns: 5.5rem minmax(0, 1fr) auto; padding: 10px 16px; }
   .ov[data-variant="ledger"] .ov-area-note { grid-column: 2 / -1; grid-row: 2; }
   .ov[data-variant="ledger"] .ov-area-change { grid-column: 3; }
@@ -564,6 +565,8 @@ a.ov-path:hover .ov-path-dir { color: var(--ov-text); }
   .ov-score-value { font-size: 44pt; }
   .ov-summary { font-size: 13pt; }
   .ov-area-list, .ov-project-list { columns: 2; }
+  /* Beside the score or the radar, four in a row are narrower than their labels. */
+  .ov:not([data-variant="columns"]) .ov-tally { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   /* Paper is narrower than the screen breakpoint that stacks the radar; side by side, page 1 keeps room for the rest. */
   .ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-verdict { grid-template-columns: minmax(0, 250px) minmax(0, 1fr); }
   .ov[data-radar="on"]:has(#ov-view-radial:checked) .ov-radar { grid-row: 1 / span 3; }

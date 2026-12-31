@@ -163,3 +163,19 @@ describe('--report-css', () => {
     expect(missing.stderr).toContain('Report stylesheet not found');
   }, 30_000);
 });
+
+describe('on paper', () => {
+  let root: string;
+  afterEach(() => removeTemp(root));
+
+  it('breaks a project folder after a slash and keeps a table row on one page, in every template', async () => {
+    root = nxWorkspace();
+    const report = await runCheckup(root, { offline: true });
+    const folder = report.projects!.find((project) => project.root.includes('/'))!.root;
+    for (const template of REPORT_TEMPLATES) {
+      const html = renderHtml(report, { template });
+      expect(html).toContain(`<code class="project-root">${folder.replaceAll('/', '/<wbr>')}</code>`);
+      expect(html).toMatch(/@media print \{[^@]*\btr \{ break-inside: avoid; \}/);
+    }
+  });
+});
