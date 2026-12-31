@@ -244,6 +244,12 @@ describe('editor links', () => {
     expect(editorUrl('none', '/repo', ref)).toBeUndefined();
   });
 
+  it('promises to open files only when the report has a folder to open them from', () => {
+    const page = (root: string) => renderHtml(report({ root, checks: checks(['poor']) }), { editor: 'vscode' });
+    expect(page('/repo')).toContain('a file opens in VS Code');
+    expect(page('github.com/owner/repo @ 57eeb6a')).not.toContain('a file opens in');
+  });
+
   it('picks the editor from the environment, and none on CI', () => {
     expect(detectEditor({})).toBe('vscode');
     expect(detectEditor({ NG_CHECKUP_EDITOR: 'WebStorm' })).toBe('webstorm');

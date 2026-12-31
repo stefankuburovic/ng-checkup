@@ -7,7 +7,7 @@ import { escape } from './escape.js';
 import { FAVICON } from './brand.js';
 import { renderNotes } from './notes.js';
 import { CHECKS_DOCS, formatDuration, gradeLabel, migrationTarget, overallScore, projectAreas, remainingCount, SCORE_EXPLANATION, severityLabel, suppressedSentence, topPriorities } from './summary.js';
-import type { Editor } from './editor.js';
+import { editorUrl, type Editor } from './editor.js';
 import { OVERVIEW_STYLES } from './overview-css.js';
 import { fileLink, OVERVIEW_CHANGE_LIMIT, projectAnchor, renderOverview, type OverviewVariant } from './overview.js';
 import type { FileRef } from '../types.js';
@@ -59,7 +59,9 @@ interface FileList {
  * "save as PDF" is how many readers will pass it on.
  */
 export function renderHtml(report: Report, options: HtmlOptions = {}): string {
-  const editor = options.editor ?? 'vscode';
+  const requested = options.editor ?? 'vscode';
+  // A remote run has no folder on this machine to open a file from, so the page must not promise it.
+  const editor = editorUrl(requested, report.root, { path: '.' }) ? requested : 'none';
   const links: FileRenderer = (ref) => fileLink(ref, report.root, editor);
   const file: FileList = { link: links, examples: options.examples ?? 5 };
   if (report.client) return renderClientHtml(report, report.client, file, options.css);
